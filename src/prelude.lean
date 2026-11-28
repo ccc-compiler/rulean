@@ -91,3 +91,59 @@ axiom Quot.ind (α : Type) (r : α → α → Prop) (m : Quot α r → Prop)
 -- The only genuine axiom: related elements have equal quotients.
 axiom Quot.sound (α : Type) (r : α → α → Prop) (a b : α) (h : r a b) :
     Eq (Quot α r) (Quot.mk α r a) (Quot.mk α r b)
+
+-- Basic arithmetic laws for the builtin Nat, derived by structural
+-- induction.  The permutative ones (`Nat.add_comm`, `Nat.add_left_comm`)
+-- rely on `simp`'s ordered rewriting, which normalises every AC
+-- rearrangement automatically.
+theorem Nat.add_zero {n : Nat} : Eq Nat (Nat.add n 0) n := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [Nat.succ_add, ih]
+
+theorem Nat.add_succ {n m : Nat} :
+    Eq Nat (Nat.add n (Nat.succ m)) (Nat.succ (Nat.add n m)) := by
+  induction n with
+  | zero => simp [Nat.zero_add]
+  | succ k ih => simp [Nat.succ_add, ih]
+
+theorem Nat.add_assoc {a b c : Nat} :
+    Eq Nat (Nat.add (Nat.add a b) c) (Nat.add a (Nat.add b c)) := by
+  induction a with
+  | zero => simp [Nat.zero_add]
+  | succ k ih => simp [Nat.succ_add, ih]
+
+theorem Nat.add_comm {n m : Nat} : Eq Nat (Nat.add n m) (Nat.add m n) := by
+  induction n with
+  | zero => simp [Nat.zero_add, Nat.add_zero]
+  | succ k ih => simp [Nat.succ_add, ih, Nat.add_succ]
+
+theorem Nat.add_left_comm {a b c : Nat} :
+    Eq Nat (Nat.add a (Nat.add b c)) (Nat.add b (Nat.add a c)) := by
+  induction a with
+  | zero => simp [Nat.zero_add]
+  | succ k ih => simp [Nat.succ_add, ih, Nat.add_succ]
+
+-- A binary function on quotients: the curried double lift.  The inner lift
+-- fixes the first representative and needs the second relation's
+-- well-definedness; the outer lift needs the first relation's.  Both
+-- reflexivity proofs are explicit arguments (for an equivalence relation
+-- they are usually `rfl`-provable).
+def Quot.lift₂ (α β γ : Type) (r : α → α → Prop) (s : β → β → Prop)
+    (f : α → β → γ)
+    (h : (a₁ a₂ : α) → (b₁ b₂ : β) → r a₁ a₂ → s b₁ b₂ →
+        Eq γ (f a₁ b₁) (f a₂ b₂))
+    (rr : (a : α) → r a a) (ss : (b : β) → s b b)
+    (q₁ : Quot α r) (q₂ : Quot β s) : γ :=
+  Quot.lift α γ r
+    (fun a => Quot.lift β γ s (f a)
+      (fun b₁ b₂ hs => h a a b₁ b₂ (rr a) hs)
+      q₂)
+    (fun a₁ a₂ hr =>
+      Quot.ind β s
+        (fun q => Eq γ
+          (Quot.lift β γ s (f a₁) (fun b₁ b₂ hs => h a₁ a₁ b₁ b₂ (rr a₁) hs) q)
+          (Quot.lift β γ s (f a₂) (fun b₁ b₂ hs => h a₂ a₂ b₁ b₂ (rr a₂) hs) q))
+        (fun b => h a₁ a₂ b b hr (ss b))
+        q₂)
+    q₁

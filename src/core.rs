@@ -1137,6 +1137,142 @@ fn quote_abstract_neutral(
 // Ordered rewriting
 // ---------------------------------------------------------------------------
 
+/// A structural hash of a value, used by `simp` to detect rewrite cycles
+/// (its schedule is deterministic, so a repeated goal means an infinite
+/// loop).  Closure environments are skipped, which is fine for a heuristic.
+pub fn hash_val(v: &Val) -> u64 {
+    let mut h = 0xcbf29ce484222325u64;
+    go_val(v, &mut h);
+    h
+}
+
+fn mix(h: &mut u64, b: u64) {
+    *h ^= b;
+    *h = h.wrapping_mul(0x100000001b3);
+}
+
+fn go_val(v: &Val, h: &mut u64) {
+    match &**v {
+        Value::Sort(l) => {
+            mix(h, 0);
+            mix(h, *l as u64);
+        }
+        Value::Pi(d, c, imp) => {
+            mix(h, 1);
+            mix(h, *imp as u64);
+            go_val(d, h);
+            go_term(&c.body, h);
+        }
+        Value::Lam(c) => {
+            mix(h, 2);
+            go_term(&c.body, h);
+        }
+        Value::Nat(n) => {
+            mix(h, 3);
+            mix(h, *n);
+        }
+        Value::Induct(i, ps) => {
+            mix(h, 4);
+            mix(h, *i as u64);
+            for p in ps {
+                go_val(p, h);
+            }
+        }
+        Value::Ctor(id, i, args) => {
+            mix(h, 5);
+            mix(h, *id as u64);
+            mix(h, *i as u64);
+            for a in args {
+                go_val(a, h);
+            }
+        }
+        Value::Meta(i) => {
+            mix(h, 6);
+            mix(h, *i as u64);
+        }
+        Value::QuotType(a, r) => {
+            mix(h, 7);
+            go_val(a, h);
+            go_val(r, h);
+        }
+        Value::QuotMk(a, r, x) => {
+            mix(h, 8);
+            go_val(a, h);
+            go_val(r, h);
+            go_val(x, h);
+        }
+        Value::Neutral(n) => {
+            mix(h, 9);
+            go_neutral(n, h);
+        }
+    }
+}
+
+fn go_neutral(n: &Neutral, h: &mut u64) {
+    match n {
+        Neutral::Var(i) => {
+            mix(h, 10);
+            mix(h, *i as u64);
+        }
+        Neutral::App(f, x) => {
+            go_neutral(f, h);
+            go_val(x, h);
+        }
+        Neutral::Const(c, args) => {
+            mix(h, 11);
+            mix(h, *c as u64);
+            for a in args {
+                go_val(a, h);
+            }
+        }
+    }
+}
+
+fn go_term(t: &RTerm, h: &mut u64) {
+    match &**t {
+        Term::Sort(l) => {
+            mix(h, 20);
+            mix(h, *l as u64);
+        }
+        Term::Var(i) => {
+            mix(h, 21);
+            mix(h, *i as u64);
+        }
+        Term::Pi(a, b, imp) => {
+            mix(h, 22);
+            mix(h, *imp as u64);
+            go_term(a, h);
+            go_term(b, h);
+        }
+        Term::Lam(b) => {
+            mix(h, 23);
+            go_term(b, h);
+        }
+        Term::App(f, x) => {
+            mix(h, 24);
+            go_term(f, h);
+            go_term(x, h);
+        }
+        Term::Let(v, b) => {
+            mix(h, 25);
+            go_term(v, h);
+            go_term(b, h);
+        }
+        Term::Const(c) => {
+            mix(h, 26);
+            mix(h, *c as u64);
+        }
+        Term::Lit(n) => {
+            mix(h, 27);
+            mix(h, *n);
+        }
+        Term::Meta(i) => {
+            mix(h, 28);
+            mix(h, *i as u64);
+        }
+    }
+}
+
 /// Flatten an application spine into its head and arguments.
 fn spine(n: &Neutral) -> (Neutral, Vec<Val>) {
     match n {

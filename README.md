@@ -29,9 +29,11 @@ syntax:
   definitions, fields may depend on earlier fields, plus dot notation `r.field`
 - `match` expressions, compiled to the recursor of the scrutinee's type
 - quotient types: `Quot`/`Quot.mk`/`Quot.lift`/`Quot.ind` with definitional
-  reduction, plus the `Quot.sound` axiom
+  reduction, plus the `Quot.sound` axiom and the derived binary lift
+  `Quot.lift₂`
 - a built-in prelude (`src/prelude.lean`) with Church-encoded logic: `And`,
-  `Or`, `Not`, `Exists`, `Iff`, `True`, `False`, `Ne`, and a `classical` axiom
+  `Or`, `Not`, `Exists`, `Iff`, `True`, `False`, `Ne`, a `classical` axiom,
+  and the derived Nat arithmetic laws (`Nat.add_comm` and friends)
 - `#check` and `#eval`
 
 The type checker uses **normalization by evaluation (NbE)**: terms are

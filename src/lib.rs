@@ -55,11 +55,13 @@ impl Driver {
         let cmds = parser::parse(toks)?;
         for cmd in &cmds {
             self.exec(cmd)?;
+            // The quotient and Nat.rec constants are declared as axioms; the
+            // kernel takes over their reduction as soon as they exist, so
+            // later prelude definitions (e.g. `Quot.lift₂`) can compute
+            // with them while the prelude is still being loaded.
+            self.g.install_quot();
+            self.g.install_nat_rec();
         }
-        // The quotient and Nat.rec constants are declared as axioms above;
-        // the kernel takes over their reduction from here on.
-        self.g.install_quot();
-        self.g.install_nat_rec();
         Ok(())
     }
 

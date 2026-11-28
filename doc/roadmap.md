@@ -60,14 +60,15 @@ mathlib 級系統，需要依序補上什麼。
    `Quot.sound` 公理；`examples/quotient.lean` 用它建構了整數（自然數對的
    商）並以 `Quot.lift` 定義了可計算的 negation。
    尚未完成：用 quotient 實際建構 `Int` / `Rat` 的完整函式庫（運算與律）。
-   阻塞點：商上的**二元**函數（如整數加法）需要 curried `Quot.lift`，其外層
-   well-definedness 證明要用 `Quot.ind` 對第二個商做歸納——機制已備
-   （`Quot.ind` 進 Prop ✓），但需要寫成高階證明項，或直接提供
-   `Quot.lift₂` 衍生。
+   阻塞點已排除：curried 二元 lift 已完成——prelude 內建 `Quot.lift₂`
+   （以 `Quot.lift` + `Quot.ind` 組合而成的高階證明項，商上二元函數的
+   well-definedness 機制；reflexivity 作為顯式參數），
+   `examples/quotient.lean` 已用它定義整數加法並證明 well-definedness。
    另：`Nat` 的算術函式庫已從 `Nat.rec` + 定義方程起步
    （`examples/natlib.lean` 已證出 `add_zero` / `add_assoc` / `add_succ` /
    `add_comm` / `mul_zero` / `mul_succ` / `mul_comm` / `add_left_comm` /
-   `add4_swap`——四項和的重排，商上 well-definedness 的關鍵引理）。
+   `add4_swap`——四項和的重排，商上 well-definedness 的關鍵引理；
+   其中 AC 定律亦已收入 prelude，命名為 `Nat.add_*`）。
 4. **戰術擴充**：`apply` ✅、`have` ✅、`induction` / `cases` ✅（編譯成
    recursor，含歸納假設；內建 `Nat` 也支援）、`simp` ✅、`calc` ✅（等式鏈 +
    `congrArg`）、**有序改寫** ✅（simp 對 permutative 規則——兩端在變數改名後
@@ -86,8 +87,16 @@ mathlib 級系統，需要依序補上什麼。
 
 1. ~~**v18：有序改寫**~~ ✅ 已完成——simp 對可交換律等 permutative 規則加入
    項序，AC 重排全自動；natlib 的證明大幅縮短。
-2. **v19：Quot.lift₂ / curried lift**——商上的二元函數（整數加法
-   well-definedness 的機制；`Quot.ind` 已備，需組合或內建）。
+   已知限制：項序不是 substitution-stable 的 reduction order，因此
+   {assoc + gated 交換律} 在**複合原子**（如 `Pair.fst` 應用）上可能震盪；
+   simp 已有循環偵測（重訪目標即停止），但此類目標可能停在非典範形式，
+   需以 `calc` 明寫（見 `examples/quotient.lean` 的 `intAdd_respects`）。
+   根治之道（v22 或之後）：改用真正的 reduction order，讓所有規則皆可
+   有序閘門。
+2. ~~**v19：Quot.lift₂ / curried lift**~~ ✅ 已完成——prelude 內建
+   `Quot.lift₂`（`Quot.lift` + `Quot.ind` 組合的二元 lift；為讓 prelude
+   內的定義能計算，`install_quot` 改為在每條 prelude 命令後即時安裝）。
+   `examples/quotient.lean` 以它定義整數加法（計算 + well-definedness）。
 3. **v20：Int 函式庫**——加法、負號、交換/結合律。
 4. **v21：typeclass / instance 搜尋**。
 5. **v22：效能**——正規化快取、`opaque` 宣告。

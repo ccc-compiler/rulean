@@ -813,3 +813,40 @@ fn simp_still_rejects_an_unprovable_commutativity_goal() {
     )
     .is_err());
 }
+
+#[test]
+fn binary_quotient_lift_defines_and_computes() {
+    rulean::run_source(
+        "structure Pair (α β : Type) where { fst : α, snd : β }\n\
+         def intRel (p q : Pair Nat Nat) : Prop :=\n\
+           Eq Nat (Nat.add (Pair.fst Nat Nat p) (Pair.snd Nat Nat q))\n\
+                  (Nat.add (Pair.snd Nat Nat p) (Pair.fst Nat Nat q))\n\
+         def Int : Type := Quot (Pair Nat Nat) intRel\n\
+         def intOf (a b : Nat) : Int :=\n\
+           Quot.mk (Pair Nat Nat) intRel (Pair.mk Nat Nat a b)\n\
+         theorem intRel_refl (p : Pair Nat Nat) : intRel p p := by\n\
+           rw [Nat.add_comm]\n\
+         -- a binary function on representatives: keep the first component\n\
+         def keepFst (p q : Pair Nat Nat) : Int :=\n\
+           Quot.mk (Pair Nat Nat) intRel p\n\
+         theorem keepFst_respects (p p' q q' : Pair Nat Nat)\n\
+             (h : intRel p p') (h' : intRel q q') :\n\
+             Eq Int (keepFst p q) (keepFst p' q') :=\n\
+           Quot.sound (Pair Nat Nat) intRel p p' h\n\
+         def keepFirst (x y : Int) : Int :=\n\
+           Quot.lift₂ (Pair Nat Nat) (Pair Nat Nat) Int\n\
+             intRel intRel keepFst keepFst_respects intRel_refl intRel_refl x y\n\
+         -- computes on both constructors\n\
+         example (a b c d : Nat) :\n\
+           Eq Int (keepFirst (intOf a b) (intOf c d)) (intOf a b) := rfl\n\
+         -- well-defined in the first argument\n\
+         theorem keepFirst_well_defined :\n\
+           Eq Int (keepFirst (intOf 1 2) (intOf 3 5))\n\
+                  (keepFirst (intOf 2 3) (intOf 3 5)) :=\n\
+           congrArg Int Int (fun x => keepFirst x (intOf 3 5))\n\
+             (intOf 1 2) (intOf 2 3)\n\
+             (Quot.sound (Pair Nat Nat) intRel (Pair.mk Nat Nat 1 2)\n\
+               (Pair.mk Nat Nat 2 3) (Eq.refl Nat (Nat.add 1 3)))\n",
+    )
+    .unwrap();
+}

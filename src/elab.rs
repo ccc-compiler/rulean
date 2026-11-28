@@ -581,6 +581,11 @@ impl<'g> Elab<'g> {
         let mut goal = expected.clone();
         let mut infos: Vec<RewriteInfo> = Vec::new();
         let mut steps = 0usize;
+        // The schedule is deterministic, so a goal that repeats means the
+        // rule set cycles (e.g. associativity against gated swaps); stop
+        // instead of looping until the step budget.
+        let mut seen: std::collections::HashSet<u64> = std::collections::HashSet::new();
+        seen.insert(hash_val(&goal));
         loop {
             let mut progressed = false;
             for rule in rules {
@@ -626,6 +631,9 @@ impl<'g> Elab<'g> {
                     }
                 };
                 if let Some((new_goal, info)) = outcome {
+                    if !seen.insert(hash_val(&new_goal)) {
+                        continue;
+                    }
                     goal = new_goal;
                     infos.push(info);
                     progressed = true;
