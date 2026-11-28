@@ -72,6 +72,9 @@ axiom Nat.recType (m : Nat → Type) :
 axiom Nat.zero_add {n : Nat} : Eq Nat (Nat.add 0 n) n
 axiom Nat.succ_add {n m : Nat} :
     Eq Nat (Nat.add (Nat.succ n) m) (Nat.succ (Nat.add n m))
+axiom Nat.zero_mul {m : Nat} : Eq Nat (Nat.mul 0 m) 0
+axiom Nat.succ_mul {n m : Nat} :
+    Eq Nat (Nat.mul (Nat.succ n) m) (Nat.add (Nat.mul n m) m)
 
 -- Quotient types: the types are declared here; the kernel supplies the
 -- computation for Quot, Quot.mk, Quot.lift and Quot.ind (see install_quot).

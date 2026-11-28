@@ -30,6 +30,15 @@ pub struct Elab<'g> {
     pub universe: Option<Level>,
 }
 
+pub fn pp_expr(e: &Expr) -> String {
+    match e {
+        Expr::Var(n) => n.clone(),
+        Expr::App(f, x) => format!("{} {}", pp_expr(f), pp_expr(x)),
+        Expr::Lit(n) => n.to_string(),
+        other => format!("{:?}", other),
+    }
+}
+
 impl<'g> Elab<'g> {
     pub fn new(g: &'g Global) -> Elab<'g> {
         Elab {
@@ -451,7 +460,11 @@ impl<'g> Elab<'g> {
             // Nat there are no constructor constants; the successor's single
             // argument is a Nat.
             let doms: Vec<Val> = if is_nat {
-                vec![self.g.const_type(self.g.nat)]
+                // The successor's argument has type Nat itself.
+                vec![Rc::new(Value::Neutral(Neutral::Const(
+                    self.g.nat,
+                    Vec::new(),
+                )))]
             } else {
                 let ctor_full = format!("{}.{}", type_name, ctor_name);
                 let ctor_id = *self
@@ -1136,8 +1149,44 @@ impl<'g> Elab<'g> {
         Ok(proof)
     }
 
+    /// Replace every solved metavariable in `t` by its solution, quoted in
+    /// the metavariable's home context and re-indexed for `depth`.
+    fn subst_metas(&self, depth: usize, t: &RTerm) -> RTerm {
+        match &**t {
+            Term::Meta(i) => {
+                let entry = &self.metas[*i];
+                match &entry.solution {
+                    Some(sol) => {
+                        let quoted = quote(self.g, entry.ctx_len, sol);
+                        let home = entry.ctx_len;
+                        if depth >= home {
+                            lift(&quoted, (depth - home) as u32, 0)
+                        } else {
+                            quoted
+                        }
+                    }
+                    None => t_meta(*i),
+                }
+            }
+            Term::Sort(l) => t_sort(*l),
+            Term::Var(i) => t_var(*i),
+            Term::Pi(a, b, imp) => Rc::new(Term::Pi(
+                self.subst_metas(depth, a),
+                self.subst_metas(depth + 1, b),
+                *imp,
+            )),
+            Term::Lam(b) => t_lam(self.subst_metas(depth + 1, b)),
+            Term::App(f, x) => t_app(self.subst_metas(depth, f), self.subst_metas(depth, x)),
+            Term::Let(v, b) => t_let(self.subst_metas(depth, v), self.subst_metas(depth + 1, b)),
+            Term::Const(c) => t_const(*c),
+            Term::Lit(n) => t_lit(*n),
+        }
+    }
+
     fn rewrite_once(&mut self, rule: &RwRule, expected: &Val) -> Result<(Val, RewriteInfo)> {
-        let (ht, hty) = self.infer(&rule.expr)?;
+        let (ht, hty) = self
+            .infer(&rule.expr)
+            .map_err(|e| e.prepend(&format!("in rewrite rule {}:", pp_expr(&rule.expr))))?;
         let (ht, hty) = self.insert_implicits(ht, hty)?;
         let (alpha, lhs, rhs) = match &*hty {
             Value::Neutral(Neutral::Const(c, args)) if *c == self.g.eq && args.len() == 3 => {
@@ -1196,16 +1245,22 @@ impl<'g> Elab<'g> {
                 pp_value(self.g, &target)
             )));
         }
-        let motive = t_lam(body);
-        let mval = self.eval(&motive);
-        let new_expected = apply(self.g, mval, replacement.clone());
+        // Substitute the metavariable solutions inside the motive body, then
+        // apply the motive to the replacement at the term level and evaluate:
+        // this keeps the goal free of metavariables, so later computation
+        // (e.g. Nat.add on the instantiated arguments) can reduce.
+        let zonked_body = self.subst_metas(self.ctx.len() + 1, &body);
+        let replacement_term = self.subst_metas(self.ctx.len(), &quote(self.g, d, &replacement));
+        let new_goal_term = subst_at(&zonked_body, &replacement_term, 0);
+        let new_expected = self.eval(&new_goal_term);
+        let motive = t_lam(zonked_body);
 
         let info = RewriteInfo {
-            alpha: quote(self.g, d, &alpha),
+            alpha: self.subst_metas(d, &quote(self.g, d, &alpha)),
             motive,
-            source: quote(self.g, d, &replacement),
-            target: quote(self.g, d, &target),
-            eq,
+            source: replacement_term,
+            target: self.subst_metas(d, &quote(self.g, d, &target)),
+            eq: self.subst_metas(d, &eq),
         };
         Ok((new_expected, info))
     }

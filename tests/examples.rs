@@ -648,3 +648,81 @@ fn nat_arithmetic_is_proved_by_induction() {
     )
     .unwrap();
 }
+
+#[test]
+fn nat_multiplication_is_proved_by_induction() {
+    rulean::run_source(
+        "theorem mul_zero {n : Nat} : Eq Nat (Nat.mul n 0) 0 := by\n\
+           induction n with\n\
+           | zero => rfl\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_mul];\n\
+             rw [ih]\n\
+         theorem add_zero {n : Nat} : Eq Nat (Nat.add n 0) n := by\n\
+           induction n with\n\
+           | zero => rfl\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [ih]\n\
+         theorem add_assoc {a b c : Nat} :\n\
+           Eq Nat (Nat.add (Nat.add a b) c) (Nat.add a (Nat.add b c)) := by\n\
+           induction a with\n\
+           | zero =>\n\
+             rw [Nat.zero_add];\n\
+             rw [Nat.zero_add]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [Nat.succ_add];\n\
+             rw [ih];\n\
+             rw [Nat.succ_add]\n\
+         theorem add_succ {n m : Nat} :\n\
+           Eq Nat (Nat.add n (Nat.succ m)) (Nat.succ (Nat.add n m)) := by\n\
+           induction n with\n\
+           | zero =>\n\
+             rw [Nat.zero_add];\n\
+             rw [Nat.zero_add]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [ih];\n\
+             rw [Nat.succ_add]\n\
+         theorem addSucc (n m : Nat) :\n\
+           Eq Nat (Nat.add n (Nat.succ m)) (Nat.succ (Nat.add n m)) := add_succ\n\
+         theorem addAssoc (a b c : Nat) :\n\
+           Eq Nat (Nat.add (Nat.add a b) c) (Nat.add a (Nat.add b c)) := add_assoc\n\
+         theorem add_comm {n m : Nat} : Eq Nat (Nat.add n m) (Nat.add m n) := by\n\
+           induction n with\n\
+           | zero =>\n\
+             rw [Nat.zero_add];\n\
+             rw [add_zero]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [ih];\n\
+             rw [add_succ]\n\
+         theorem addComm (a b : Nat) : Eq Nat (Nat.add a b) (Nat.add b a) := add_comm\n\
+         theorem mul_succ {n m : Nat} :\n\
+           Eq Nat (Nat.mul n (Nat.succ m)) (Nat.add (Nat.mul n m) n) := by\n\
+           induction n with\n\
+           | zero =>\n\
+             rw [Nat.zero_mul];\n\
+             rw [Nat.zero_mul]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_mul];\n\
+             rw [ih];\n\
+             rw [Nat.succ_mul];\n\
+             rw [addAssoc (Nat.mul k m) k (Nat.succ m)];\n\
+             rw [addAssoc (Nat.mul k m) m (Nat.succ k)];\n\
+             rw [addSucc k m];\n\
+             rw [addSucc m k];\n\
+             rw [addComm k m]\n\
+         theorem mul_comm {n m : Nat} : Eq Nat (Nat.mul n m) (Nat.mul m n) := by\n\
+           induction n with\n\
+           | zero =>\n\
+             rw [Nat.zero_mul];\n\
+             rw [mul_zero]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_mul];\n\
+             rw [ih];\n\
+             rw [mul_succ]\n",
+    )
+    .unwrap();
+}
