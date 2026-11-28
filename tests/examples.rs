@@ -619,13 +619,23 @@ fn nat_rec_computes_on_literals() {
 
 #[test]
 fn nat_arithmetic_is_proved_by_induction() {
-    mini_lean::run_source(
+    rulean::run_source(
         "theorem add_zero {n : Nat} : Eq Nat (Nat.add n 0) n := by\n\
            induction n with\n\
            | zero => rfl\n\
            | succ k ih =>\n\
              rw [Nat.succ_add];\n\
              rw [ih]\n\
+         theorem add_succ {n m : Nat} :\n\
+           Eq Nat (Nat.add n (Nat.succ m)) (Nat.succ (Nat.add n m)) := by\n\
+           induction n with\n\
+           | zero =>\n\
+             rw [Nat.zero_add];\n\
+             rw [Nat.zero_add]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [ih];\n\
+             rw [Nat.succ_add]\n\
          theorem add_comm {n m : Nat} : Eq Nat (Nat.add n m) (Nat.add m n) := by\n\
            induction n with\n\
            | zero =>\n\
@@ -634,7 +644,7 @@ fn nat_arithmetic_is_proved_by_induction() {
            | succ k ih =>\n\
              rw [Nat.succ_add];\n\
              rw [ih];\n\
-             rw [Nat.add_succ]\n",
+             rw [add_succ]\n",
     )
     .unwrap();
 }
