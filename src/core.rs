@@ -187,6 +187,9 @@ pub enum ConstKind {
     QuotMk,
     QuotLift,
     QuotInd,
+    /// The recursor of the builtin Nat; its type is declared in the prelude
+    /// and the kernel supplies the reduction on literal scrutinees.
+    NatRec,
 }
 
 #[derive(Debug)]
@@ -434,6 +437,17 @@ impl Global {
         Ok(self.add_full(name, ty, ConstKind::Axiom, 0, auto_vars))
     }
 
+    /// Turn the prelude's `Nat.rec` / `Nat.recType` axioms into kernel
+    /// constants with computational behaviour.
+    pub fn install_nat_rec(&mut self) {
+        for name in ["Nat.rec", "Nat.recType"] {
+            let Some(&id) = self.names.get(name) else {
+                continue;
+            };
+            self.consts[id].kind = ConstKind::NatRec;
+        }
+    }
+
     /// Turn the prelude's `Quot` axioms into kernel constants with
     /// computational behaviour.  Their types stay as elaborated; only the
     /// reduction is supplied here.
@@ -601,6 +615,13 @@ fn eval_const(g: &Global, id: usize, args: Vec<Val>) -> Val {
                 Rc::new(Value::Neutral(Neutral::Const(id, args)))
             }
         }
+        ConstKind::NatRec => {
+            if args.len() == 4 {
+                reduce_nat_rec(g, id, &args)
+            } else {
+                Rc::new(Value::Neutral(Neutral::Const(id, args)))
+            }
+        }
         ConstKind::Builtin(_) => {
             if args.len() == def.arity {
                 reduce_builtin(g, id, &args)
@@ -609,6 +630,24 @@ fn eval_const(g: &Global, id: usize, args: Vec<Val>) -> Val {
             }
         }
     }
+}
+
+/// `Nat.rec m z s 0` reduces to `z`, and `Nat.rec m z s (k+1)` to
+/// `s k (Nat.rec m z s k)`; a symbolic scrutinee is stuck.
+fn reduce_nat_rec(g: &Global, id: usize, args: &[Val]) -> Val {
+    let stuck = || Rc::new(Value::Neutral(Neutral::Const(id, args.to_vec())));
+    let Value::Nat(k) = &*args[3] else {
+        return stuck();
+    };
+    if *k == 0 {
+        return args[1].clone();
+    }
+    let prev = Rc::new(Value::Nat(k - 1));
+    let mut call: Vec<Val> = args[..3].to_vec();
+    call.push(prev.clone());
+    let ih = eval_const(g, id, call);
+    let s = args[2].clone();
+    apply(g, apply(g, s, prev), ih)
 }
 
 /// `Quot.lift α β r f h (Quot.mk α r a)` reduces to `f a`.
@@ -782,11 +821,19 @@ pub struct MetaEntry {
     pub ty: Option<Val>,
     /// The solution, once unification has assigned one.
     pub solution: Option<Val>,
+    /// The length of the elaboration context when the metavariable was
+    /// created.  Its solution lives in that context, so zonking has to
+    /// re-index relative to this depth, not the position of the occurrence.
+    pub ctx_len: usize,
 }
 
 impl MetaEntry {
-    pub fn new(ty: Option<Val>) -> MetaEntry {
-        MetaEntry { ty, solution: None }
+    pub fn new(ty: Option<Val>, ctx_len: usize) -> MetaEntry {
+        MetaEntry {
+            ty,
+            solution: None,
+            ctx_len,
+        }
     }
 }
 
@@ -933,14 +980,14 @@ pub fn sort_level(v: &Val) -> Option<Level> {
 /// it in a `Lam`.  `found` is set when at least one occurrence was replaced.
 pub fn quote_abstract(
     g: &Global,
+    cc: &mut ConvCtx,
     depth: usize,
     v: &Val,
     target: &Val,
     target_level: usize,
     found: &mut bool,
 ) -> RTerm {
-    let mut cc = ConvCtx::without_metas(1_000_000_000);
-    if conv(g, &mut cc, target, v) {
+    if conv(g, cc, target, v) {
         *found = true;
         return t_var((depth - 1 - target_level) as u32);
     }
@@ -951,13 +998,13 @@ pub fn quote_abstract(
             let fresh = Rc::new(Value::Neutral(Neutral::Var(depth)));
             let body = apply_closure(g, cl, fresh);
             let t = t_pi(
-                quote_abstract(g, depth, dom, target, target_level, found),
-                quote_abstract(g, depth + 1, &body, target, target_level, found),
+                quote_abstract(g, cc, depth, dom, target, target_level, found),
+                quote_abstract(g, cc, depth + 1, &body, target, target_level, found),
             );
             if *imp {
                 t_pi_impl(
-                    quote_abstract(g, depth, dom, target, target_level, found),
-                    quote_abstract(g, depth + 1, &body, target, target_level, found),
+                    quote_abstract(g, cc, depth, dom, target, target_level, found),
+                    quote_abstract(g, cc, depth + 1, &body, target, target_level, found),
                 )
             } else {
                 t
@@ -968,6 +1015,7 @@ pub fn quote_abstract(
             let body = apply_closure(g, cl, fresh);
             t_lam(quote_abstract(
                 g,
+                cc,
                 depth + 1,
                 &body,
                 target,
@@ -979,40 +1027,47 @@ pub fn quote_abstract(
         Value::QuotType(a, r) => t_app(
             t_app(
                 t_const(g.quot_ty),
-                quote_abstract(g, depth, a, target, target_level, found),
+                quote_abstract(g, cc, depth, a, target, target_level, found),
             ),
-            quote_abstract(g, depth, r, target, target_level, found),
+            quote_abstract(g, cc, depth, r, target, target_level, found),
         ),
         Value::QuotMk(alpha, r, a) => t_app(
             t_app(
                 t_app(
                     t_const(g.quot_mk),
-                    quote_abstract(g, depth, alpha, target, target_level, found),
+                    quote_abstract(g, cc, depth, alpha, target, target_level, found),
                 ),
-                quote_abstract(g, depth, r, target, target_level, found),
+                quote_abstract(g, cc, depth, r, target, target_level, found),
             ),
-            quote_abstract(g, depth, a, target, target_level, found),
+            quote_abstract(g, cc, depth, a, target, target_level, found),
         ),
         Value::Induct(id, params) => {
             let mut t = t_const(*id);
             for a in params {
-                t = t_app(t, quote_abstract(g, depth, a, target, target_level, found));
+                t = t_app(
+                    t,
+                    quote_abstract(g, cc, depth, a, target, target_level, found),
+                );
             }
             t
         }
         Value::Ctor(id, _, args) => {
             let mut t = t_const(*id);
             for a in args {
-                t = t_app(t, quote_abstract(g, depth, a, target, target_level, found));
+                t = t_app(
+                    t,
+                    quote_abstract(g, cc, depth, a, target, target_level, found),
+                );
             }
             t
         }
-        Value::Neutral(n) => quote_abstract_neutral(g, depth, n, target, target_level, found),
+        Value::Neutral(n) => quote_abstract_neutral(g, cc, depth, n, target, target_level, found),
     }
 }
 
 fn quote_abstract_neutral(
     g: &Global,
+    cc: &mut ConvCtx,
     depth: usize,
     n: &Neutral,
     target: &Val,
@@ -1027,14 +1082,17 @@ fn quote_abstract_neutral(
         Neutral::App(f, x) => {
             let fv = Rc::new(Value::Neutral((**f).clone()));
             t_app(
-                quote_abstract(g, depth, &fv, target, target_level, found),
-                quote_abstract(g, depth, x, target, target_level, found),
+                quote_abstract(g, cc, depth, &fv, target, target_level, found),
+                quote_abstract(g, cc, depth, x, target, target_level, found),
             )
         }
         Neutral::Const(c, args) => {
             let mut t = t_const(*c);
             for a in args {
-                t = t_app(t, quote_abstract(g, depth, a, target, target_level, found));
+                t = t_app(
+                    t,
+                    quote_abstract(g, cc, depth, a, target, target_level, found),
+                );
             }
             t
         }

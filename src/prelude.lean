@@ -60,6 +60,19 @@ inductive Option (α : Type) where {
   some : α → Option α
 }
 
+-- Recursion on the builtin Nat.  The types are declared here; the kernel
+-- supplies the reduction on literal scrutinees (see install_nat_rec).
+axiom Nat.rec (m : Nat → Prop) :
+    m 0 → ((n : Nat) → m n → m (Nat.succ n)) → (n : Nat) → m n
+axiom Nat.recType (m : Nat → Type) :
+    m 0 → ((n : Nat) → m n → m (Nat.succ n)) → (n : Nat) → m n
+
+-- The defining equations of Nat.add that the builtin op only realises on
+-- literals; everything else in the Nat library is derived from these.
+axiom Nat.zero_add {n : Nat} : Eq Nat (Nat.add 0 n) n
+axiom Nat.succ_add {n m : Nat} :
+    Eq Nat (Nat.add (Nat.succ n) m) (Nat.succ (Nat.add n m))
+
 -- Quotient types: the types are declared here; the kernel supplies the
 -- computation for Quot, Quot.mk, Quot.lift and Quot.ind (see install_quot).
 axiom Quot (α : Type) (r : α → α → Prop) : Type

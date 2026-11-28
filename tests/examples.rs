@@ -608,3 +608,33 @@ fn simp_reports_a_stuck_goal() {
     )
     .is_err());
 }
+
+#[test]
+fn nat_rec_computes_on_literals() {
+    let out =
+        rulean::run_source("#eval Nat.recType (fun n => Nat) 0 (fun n ih => Nat.succ ih) 3\n")
+            .unwrap();
+    assert_eq!(out, vec!["3"]);
+}
+
+#[test]
+fn nat_arithmetic_is_proved_by_induction() {
+    mini_lean::run_source(
+        "theorem add_zero {n : Nat} : Eq Nat (Nat.add n 0) n := by\n\
+           induction n with\n\
+           | zero => rfl\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [ih]\n\
+         theorem add_comm {n m : Nat} : Eq Nat (Nat.add n m) (Nat.add m n) := by\n\
+           induction n with\n\
+           | zero =>\n\
+             rw [Nat.zero_add];\n\
+             rw [add_zero]\n\
+           | succ k ih =>\n\
+             rw [Nat.succ_add];\n\
+             rw [ih];\n\
+             rw [Nat.add_succ]\n",
+    )
+    .unwrap();
+}

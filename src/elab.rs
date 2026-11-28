@@ -93,7 +93,7 @@ impl<'g> Elab<'g> {
     /// Create a fresh metavariable.
     fn new_meta(&mut self, ty: Option<Val>) -> (RTerm, Val) {
         let id = self.metas.len();
-        self.metas.push(MetaEntry::new(ty));
+        self.metas.push(MetaEntry::new(ty, self.ctx.len()));
         (t_meta(id), Rc::new(Value::Meta(id)))
     }
 
@@ -117,11 +117,16 @@ impl<'g> Elab<'g> {
                 let entry = &self.metas[*i];
                 match &entry.solution {
                     Some(v) => {
-                        // The solution lives in the elaboration context;
-                        // re-index it for the binders we are under.
-                        let ctx_len = self.ctx.len() as u32;
-                        let quoted = quote(self.g, self.ctx.len(), v);
-                        Ok(lift(&quoted, depth as u32 - ctx_len, 0))
+                        // The solution lives in the context the
+                        // metavariable was created in; re-index it for the
+                        // binders we are under.
+                        let home = entry.ctx_len as u32;
+                        let quoted = quote(self.g, entry.ctx_len, v);
+                        let depth = depth as u32;
+                        if depth < home {
+                            return Err(Error::msg("ill-scoped metavariable solution"));
+                        }
+                        Ok(lift(&quoted, depth - home, 0))
                     }
                     None => Err(Error::msg(format!(
                         "cannot infer implicit argument ?m{}",
@@ -347,8 +352,16 @@ impl<'g> Elab<'g> {
         let Some((idx, ty, _)) = self.lookup(name) else {
             return Err(Error::msg(format!("unknown identifier `{}`", name)));
         };
+        // The builtin Nat is not an inductive type, but its recursor works
+        // the same way; special-case it here.
+        let is_nat = matches!(
+            (&*ty, self.g.consts.get(self.g.nat).map(|d| &d.kind)),
+            (Value::Neutral(Neutral::Const(c, _)), Some(ConstKind::Axiom))
+                if *c == self.g.nat
+        );
         let (ind_id, params) = match &*ty {
             Value::Induct(id, ps) => (*id, ps.clone()),
+            _ if is_nat => (self.g.nat, Vec::new()),
             _ => {
                 return Err(Error::msg(format!(
                     "`induction` needs an inductive type, but `{}` has type {}",
@@ -372,13 +385,20 @@ impl<'g> Elab<'g> {
         let Some(&rec_id) = self.g.names.get(&rec_name) else {
             return Err(Error::msg(format!("`{}` has no recursor", rec_name)));
         };
-        let ctor_info: Vec<(String, usize, Option<usize>)> = match &self.g.consts[ind_id].kind {
-            ConstKind::Inductive(data) => data
-                .ctors
-                .iter()
-                .map(|c| (c.name.clone(), c.arity, c.rec_index))
-                .collect(),
-            _ => return Err(Error::msg("malformed inductive type")),
+        let ctor_info: Vec<(String, usize, Option<usize>)> = if is_nat {
+            vec![
+                ("zero".to_string(), 0, None),
+                ("succ".to_string(), 1, Some(0)),
+            ]
+        } else {
+            match &self.g.consts[ind_id].kind {
+                ConstKind::Inductive(data) => data
+                    .ctors
+                    .iter()
+                    .map(|c| (c.name.clone(), c.arity, c.rec_index))
+                    .collect(),
+                _ => return Err(Error::msg("malformed inductive type")),
+            }
         };
 
         // The motive abstracts the scrutinee out of the goal.  The abstracted
@@ -389,8 +409,10 @@ impl<'g> Elab<'g> {
         // The abstraction variable is fresh, one past the context (the same
         // convention as `rewrite_once`), so it becomes the motive's lambda
         // binder.
+        let mut cc = ConvCtx::without_metas(1_000_000_000);
         let motive_body = quote_abstract(
             self.g,
+            &mut cc,
             self.ctx.len() + 1,
             expected,
             &scrutinee_val,
@@ -425,14 +447,20 @@ impl<'g> Elab<'g> {
                 )));
             }
 
-            // The constructor's argument types, in the current context.
-            let ctor_full = format!("{}.{}", type_name, ctor_name);
-            let ctor_id = *self
-                .g
-                .names
-                .get(&ctor_full)
-                .ok_or_else(|| Error::msg("malformed constructor"))?;
-            let doms = self.ctor_arg_types(ctor_id, &params)?;
+            // The constructor's argument types, in the current context.  For
+            // Nat there are no constructor constants; the successor's single
+            // argument is a Nat.
+            let doms: Vec<Val> = if is_nat {
+                vec![self.g.const_type(self.g.nat)]
+            } else {
+                let ctor_full = format!("{}.{}", type_name, ctor_name);
+                let ctor_id = *self
+                    .g
+                    .names
+                    .get(&ctor_full)
+                    .ok_or_else(|| Error::msg("malformed constructor"))?;
+                self.ctor_arg_types(ctor_id, &params)?
+            };
 
             let inner = self.ctx.len();
             let mut arg_vals: Vec<Val> = Vec::new();
@@ -451,9 +479,35 @@ impl<'g> Elab<'g> {
                 self.push(Some(ih_name.clone()), ih_ty, None);
             }
             // The case's goal: the motive at the constructor application.
-            let mut ctor_args: Vec<Val> = params.clone();
-            ctor_args.extend(arg_vals.iter().cloned());
-            let ctor_val = Rc::new(Value::Ctor(ctor_id, ci, ctor_args));
+            // The motive is applied to the constructor application: a
+            // canonical constructor value for inductive types, the literal
+            // zero resp. the successor application for Nat.
+            let ctor_val = if is_nat {
+                match ci {
+                    0 => Rc::new(Value::Nat(0)),
+                    _ => {
+                        let succ =
+                            Rc::new(Value::Neutral(Neutral::Const(self.g.nat_succ, Vec::new())));
+                        apply(
+                            self.g,
+                            succ,
+                            arg_vals.first().cloned().unwrap_or_else(|| {
+                                Rc::new(Value::Neutral(Neutral::Var(self.ctx.len())))
+                            }),
+                        )
+                    }
+                }
+            } else {
+                let ctor_full = format!("{}.{}", type_name, ctor_name);
+                let ctor_id = *self
+                    .g
+                    .names
+                    .get(&ctor_full)
+                    .ok_or_else(|| Error::msg("malformed constructor"))?;
+                let mut ctor_args: Vec<Val> = params.clone();
+                ctor_args.extend(arg_vals.iter().cloned());
+                Rc::new(Value::Ctor(ctor_id, ci, ctor_args))
+            };
             let case_goal = apply(self.g, motive_val.clone(), ctor_val);
             let branch_term = self.check_tactics(&case.tactics, &case_goal);
             self.pop_to(inner);
@@ -483,6 +537,7 @@ impl<'g> Elab<'g> {
             term = t_app(term, quote(self.g, self.ctx.len(), p));
         }
         term = t_app(term, motive_term);
+        let _ = is_nat;
         for b in branches {
             term = t_app(term, b);
         }
@@ -797,7 +852,7 @@ impl<'g> Elab<'g> {
         self.push(name.clone(), vty, Some(vval));
         let (bterm, bty) = self.infer(body)?;
         self.pop_to(start);
-        Ok((subst_at(&bterm, &vterm, 0), bty))
+        Ok((t_let(vterm, bterm), bty))
     }
 
     pub fn check(&mut self, e: &Expr, expected: &Val) -> Result<RTerm> {
@@ -905,7 +960,7 @@ impl<'g> Elab<'g> {
         self.push(name.clone(), vty, Some(vval));
         let bterm = self.check(body, expected)?;
         self.pop_to(start);
-        Ok(subst_at(&bterm, &vterm, 0))
+        Ok(t_let(vterm, bterm))
     }
 
     fn check_tactics(&mut self, ts: &[Tactic], expected: &Val) -> Result<RTerm> {
@@ -999,10 +1054,10 @@ impl<'g> Elab<'g> {
                 self.push(Some(name.clone()), ty_val, Some(bv));
                 let rest_term = self.check_tactics(rest, expected);
                 self.pop_to(start);
+                // The proof stays as a let-binding in the term: the
+                // metavariables solved inside `rest` may reference it.
                 let rest_term = rest_term?;
-                // The term keeps the proof as a let-binding; inline it so the
-                // term stays an ordinary application tree.
-                Ok(subst_at(&rest_term, &bt, 0))
+                Ok(t_let(bt, rest_term))
             }
             Tactic::Induction { scrutinee, cases } => {
                 if !rest.is_empty() {
@@ -1083,6 +1138,7 @@ impl<'g> Elab<'g> {
 
     fn rewrite_once(&mut self, rule: &RwRule, expected: &Val) -> Result<(Val, RewriteInfo)> {
         let (ht, hty) = self.infer(&rule.expr)?;
+        let (ht, hty) = self.insert_implicits(ht, hty)?;
         let (alpha, lhs, rhs) = match &*hty {
             Value::Neutral(Neutral::Const(c, args)) if *c == self.g.eq && args.len() == 3 => {
                 (args[0].clone(), args[1].clone(), args[2].clone())
@@ -1094,6 +1150,11 @@ impl<'g> Elab<'g> {
                 )))
             }
         };
+        // A left side that is nothing but a metavariable would match the
+        // whole goal; such a rule carries no information.
+        if matches!(&*lhs, Value::Meta(_)) {
+            return Err(Error::msg("rw rule has an unconstrained left-hand side"));
+        }
 
         let d = self.ctx.len();
         let (target, replacement, eq) = if rule.reverse {
@@ -1116,8 +1177,13 @@ impl<'g> Elab<'g> {
 
         let target_level = self.ctx.len();
         let mut found = false;
+        let mut cc = ConvCtx {
+            next: 1_000_000_000,
+            metas: Some(&mut self.metas),
+        };
         let body = quote_abstract(
             self.g,
+            &mut cc,
             self.ctx.len() + 1,
             expected,
             &target,
@@ -2033,6 +2099,12 @@ fn check_core_term(
             apply_closure(g, clo, xv)
         }
         Term::Let(v, b) => {
+            // A lambda value has no type annotation in the term; check it by
+            // zeta-expanding the let.
+            if let Term::Lam(_) = &**v {
+                let redex = subst_at(b, v, 0);
+                return check_core_term(g, ctx, &redex, expected);
+            }
             let tv = check_core_term(g, ctx, v, None)?;
             let vv = eval(g, &elab_env(ctx), v);
             ctx.push(Binding {
