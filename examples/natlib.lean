@@ -91,3 +91,32 @@ theorem mul_comm {n m : Nat} :
     rw [Nat.succ_mul];
     rw [ih];
     rw [mul_succ]
+
+theorem succAdd (n m : Nat) :
+    Eq Nat (Nat.add (Nat.succ n) m) (Nat.succ (Nat.add n m)) := Nat.succ_add
+
+
+theorem add_left_comm {a b c : Nat} :
+    Eq Nat (Nat.add a (Nat.add b c)) (Nat.add b (Nat.add a c)) := by
+  induction a with
+  | zero =>
+    rw [Nat.zero_add];
+    rw [Nat.zero_add]
+  | succ k ih =>
+    rw [succAdd k (b + c)];
+    rw [succAdd k c];
+    rw [ih];
+    rw [addSucc b (k + c)]
+theorem addLeftComm (a b c : Nat) :
+    Eq Nat (Nat.add a (Nat.add b c)) (Nat.add b (Nat.add a c)) := add_left_comm
+
+theorem add4_swap (a b c d : Nat) :
+    Eq Nat (Nat.add (Nat.add a b) (Nat.add c d)) (Nat.add (Nat.add a c) (Nat.add b d)) := by
+  calc {
+    (a + b) + (c + d) = a + (b + (c + d)) := addAssoc a b (c + d),
+    a + (b + (c + d)) = a + (c + (b + d)) :=
+      congrArg Nat Nat (fun x => a + x) (b + (c + d)) (c + (b + d))
+        (addLeftComm b c d),
+    a + (c + (b + d)) = (a + c) + (b + d) :=
+      Eq.symm Nat ((a + c) + (b + d)) (a + (c + (b + d))) (addAssoc a c (b + d))
+  }

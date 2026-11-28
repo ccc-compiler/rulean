@@ -694,7 +694,10 @@ impl<'g> Elab<'g> {
                     side_vals[2 * i + 1].clone(),
                 ],
             )));
-            proofs.push(self.check(&step.proof, &expected_ty)?);
+            proofs.push(
+                self.check(&step.proof, &expected_ty)
+                    .map_err(|e| e.prepend(&format!("in calc step {}:", i + 1)))?,
+            );
         }
 
         // Eq.trans α a b c p₁ (Eq.trans ... pₙ₋₁ pₙ).

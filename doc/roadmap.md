@@ -60,11 +60,19 @@ mathlib 級系統，需要依序補上什麼。
    `Quot.sound` 公理；`examples/quotient.lean` 用它建構了整數（自然數對的
    商）並以 `Quot.lift` 定義了可計算的 negation。
    尚未完成：用 quotient 實際建構 `Int` / `Rat` 的完整函式庫（運算與律）。
-   另：`Nat` 的算術函式庫已從 `Nat.rec` + 兩條加法定義方程起步
-   （`examples/natlib.lean` 已證出 `add_zero` / `add_succ` / `add_comm`）。
+   阻塞點：商上的**二元**函數（如整數加法）需要 curried `Quot.lift`，其外層
+   well-definedness 證明要用 `Quot.ind` 對第二個商做歸納——機制已備
+   （`Quot.ind` 進 Prop ✓），但需要寫成高階證明項，或直接提供
+   `Quot.lift₂` 衍生。
+   另：`Nat` 的算術函式庫已從 `Nat.rec` + 定義方程起步
+   （`examples/natlib.lean` 已證出 `add_zero` / `add_assoc` / `add_succ` /
+   `add_comm` / `mul_zero` / `mul_succ` / `mul_comm` / `add_left_comm` /
+   `add4_swap`——四項和的重排，商上 well-definedness 的關鍵引理）。
 4. **戰術擴充**：`apply` ✅、`have` ✅、`induction` / `cases` ✅（編譯成
-   recursor，含歸納假設；內建 `Nat` 也支援）、`simp` ✅；尚缺：`calc`、
-   `ring`、`linarith`。
+   recursor，含歸納假設；內建 `Nat` 也支援）、`simp` ✅、`calc` ✅（等式鏈 +
+   `congrArg`）；尚缺：`ring`、`linarith`、**有序改寫**（simp 對可交換律的
+   permutative 規則目前會觸發步數上限；加入項序後 AC 重排可全自動，
+   這也是 `Int` well-definedness 證明能縮短的关键）。
 5. **從零建構分析**：極限與連續、`Real` 的完备性、導數、Riemann 積分，然後
    `examples/ftc.lean` 中的 `FTC_part1` 與 `deriv_sub_eq_zero_constant` 就能
    從公理降級為定理。

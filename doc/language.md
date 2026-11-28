@@ -106,6 +106,7 @@ prelude 另有 `Eq.symm`、`Eq.trans`、`Eq.rec`。
 | `induction x with \| ctor b… ih => t …` | 結構歸納：編譯成 recursor，每個建構子一個分支 |
 | `cases x with …` | 同 `induction`（語法別名，分支命名強調意圖） |
 | `simp [h1, h2, …]` | 反覆以規則重寫直到不動點，再用 `rfl` 收尾 |
+| `calc { a = b := p₁, b = c := p₂ }` | 等式鏈：以 `Eq.trans` 串接各步 |
 
 `rw` 會把目標中**所有**與被重寫項定義相等（conversion）的子項換掉，並用
 `Eq.rec`（反向時用 `Eq.symm`）搬運證明。若 `rw` 之後沒有其他 tactic，且剩下
@@ -435,6 +436,8 @@ def bad : Nat := _
 | `Quot.sound` | 公理：`r a b → Eq (Quot α r) (Quot.mk α r a) (Quot.mk α r b)` |
 | `Nat.rec`、`Nat.recType` | 內建 Nat 的遞迴子（kernel 在字面值上歸約） |
 | `Nat.zero_add`、`Nat.succ_add` | `Nat.add` 的定義方程（公理；其他算術定理由此導出） |
+| `Nat.zero_mul`、`Nat.succ_mul` | `Nat.mul` 的定義方程（公理） |
+| `congrArg` | 函數對等式的合同性（公理） |
 
 並提供引理：`False.elim`、`Not.elim`、`And.intro/left/right/elim`、
 `Or.inl/inr/elim`、`Exists.intro/elim`、`Iff.intro/mp/mpr`、`byContradiction`。
