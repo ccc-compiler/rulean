@@ -129,6 +129,15 @@ impl Parser {
                 let ty = self.parse_expr()?;
                 Ok(Command::Axiom { name, binders, ty })
             }
+            Tok::Instance => {
+                self.bump();
+                let name = self.ident()?;
+                self.expect(Tok::Colon, "expected `:` after instance name")?;
+                let ty = self.parse_expr()?;
+                self.expect(Tok::ColEq, "expected `:=`")?;
+                let body = self.parse_expr()?;
+                Ok(Command::Instance { name, ty, body })
+            }
             Tok::Section => {
                 self.bump();
                 let name = match self.peek().clone() {

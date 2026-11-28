@@ -34,6 +34,9 @@ syntax:
 - a built-in prelude (`src/prelude.lean`) with Church-encoded logic: `And`,
   `Or`, `Not`, `Exists`, `Iff`, `True`, `False`, `Ne`, a `classical` axiom,
   and the derived Nat arithmetic laws (`Nat.add_comm` and friends)
+- typeclasses: a class is a structure, an `instance` is a registered constant,
+  and an implicit argument whose type is a class is an obligation that the
+  elaborator discharges by searching the instance table (with backtracking)
 - `#check` and `#eval`
 
 The type checker uses **normalization by evaluation (NbE)**: terms are
@@ -125,11 +128,15 @@ example (p : Prop) (h : Not (Not p)) : p := byContradiction p h
 
 Notable restrictions (intentionally, to keep the engine micro-sized):
 
-- no user-declared inductive types or recursors (Nat/Bool/Eq are built in);
-  `structure` records are axiomatic, so a field may not depend on an earlier
-  field
-- no implicit arguments or typeclass resolution; pass universe parameters
-  explicitly
+- no user-declared recursors: `inductive` declarations get definitional
+  recursors, but there are no indexed inductive types, no positivity check,
+  and no dependent pattern matching
+- implicit arguments are solved by unification, but they cannot be passed
+  positionally; a class obligation's parameter must be implicit, and the
+  first matching instance wins (the search backtracks when the elaboration
+  does not typecheck)
+- no universe polymorphism (`Prop` / `Type` / `Type n` only), no proof
+  irrelevance, no function extensionality
 - no recursive definitions (recursion is rejected because the name is not in
   scope during its own elaboration)
 - `let` uses the `let x := e; body` form (semicolon, not layout)
@@ -148,6 +155,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
 - `examples/quotient.lean` — the integers as a quotient of pairs of naturals,
   with addition and negation and their laws (commutativity, associativity,
   zero, double negation, `x + (-x) = 0`)
+- `examples/typeclass.lean` — a class as a structure, an `instance`, and
+  generic theorems whose class arguments are synthesised
 - `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
   friends)
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and

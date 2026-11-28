@@ -25,6 +25,9 @@ struct RewriteInfo {
     permutative: bool,
 }
 
+/// How many instances of a class are tried before giving up.
+const MAX_INSTANCE_ATTEMPTS: usize = 8;
+
 pub struct Elab<'g> {
     pub g: &'g Global,
     pub ctx: Vec<Binding>,
@@ -33,6 +36,12 @@ pub struct Elab<'g> {
     /// The universe of the type currently being checked, when known.  It is
     /// used to pick the right recursor when compiling a `match`.
     pub universe: Option<Level>,
+    /// For each class, the instance to try next.  The search starts at this
+    /// index, so that a failed elaboration can be retried with the next
+    /// instance of the class.
+    instance_offsets: std::collections::HashMap<usize, usize>,
+    /// The class whose instance search ran last.
+    last_instance_class: Option<usize>,
 }
 
 pub fn pp_expr(e: &Expr) -> String {
@@ -51,6 +60,8 @@ impl<'g> Elab<'g> {
             ctx: Vec::new(),
             metas: Vec::new(),
             universe: None,
+            instance_offsets: std::collections::HashMap::new(),
+            last_instance_class: None,
         }
     }
 
@@ -341,12 +352,114 @@ impl<'g> Elab<'g> {
     /// Fill the leading implicit binders of a function type with fresh
     /// metavariables.
     fn insert_implicits(&mut self, mut term: RTerm, mut ty: Val) -> Result<(RTerm, Val)> {
+        // The metavariables standing for the implicit binders seen so far.
+        // They are used to make a class obligation's domain flexible: the
+        // domain mentions the constant's own parameters, which become
+        // metavariables here.
+        let mut seen: Vec<Val> = Vec::new();
         while let Value::Pi(dom, clo, true) = &*ty {
-            let (mt, mv) = self.new_meta(Some(dom.clone()));
-            term = t_app(term, mt);
-            ty = apply_closure(self.g, clo, mv);
+            // A class obligation: the domain mentions the constant's own
+            // parameters, which become metavariables here, so that the
+            // instance can be found by unification.
+            let (arg, arg_val, meta_val) = match self.class_instance(dom, &seen)? {
+                Some(inst) => (inst.0.clone(), inst.1.clone(), inst.1),
+                None => {
+                    let (mt, mv) = self.new_meta(Some(dom.clone()));
+                    (mt, mv.clone(), mv)
+                }
+            };
+            term = t_app(term, arg);
+            ty = apply_closure(self.g, clo, arg_val);
+            seen.push(meta_val);
         }
         Ok((term, ty))
+    }
+
+    /// If the domain of an implicit binder is a class type with registered
+    /// instances, look for an instance of it.
+    ///
+    /// The domain mentions the constant's own parameters; those are replaced
+    /// by the metavariables that stand for them, so that the instance can be
+    /// found by unification.
+    fn class_instance(&mut self, dom: &Val, seen: &[Val]) -> Result<Option<(RTerm, Val)>> {
+        let class = match &**dom {
+            Value::Induct(id, _) => *id,
+            _ => return Ok(None),
+        };
+        if !self.g.instances.iter().any(|(c, _)| *c == class) {
+            return Ok(None);
+        }
+        // Replace the parameters by their metavariables: the variable with
+        // de Bruijn index `k` refers to the binder `seen.len() - 1 - k` of
+        // the type.
+        let mut map = std::collections::HashMap::new();
+        for k in 0..seen.len() {
+            let m = seen[seen.len() - 1 - k].clone();
+            map.insert(k, m);
+        }
+        let flexible = subst_val(dom, &map);
+        let Some(inst) = self.synthesize_instance(&flexible)? else {
+            return Ok(None);
+        };
+        Ok(Some(inst))
+    }
+
+    /// Move to the next instance of the class that was searched last.
+    ///
+    /// Returns false when there is no further instance to try.
+    fn next_instance(&mut self) -> bool {
+        let Some(class) = self.last_instance_class else {
+            return false;
+        };
+        let total = self.g.instances.iter().filter(|(c, _)| *c == class).count();
+        let off = self.instance_offsets.entry(class).or_insert(0);
+        if *off + 1 >= total {
+            return false;
+        }
+        *off += 1;
+        true
+    }
+
+    /// Search the instance table for an instance of the class `target`.
+    ///
+    /// The instance's type is unified with the target, which may assign
+    /// metavariables; a failed candidate is rolled back, so the search
+    /// backtracks.
+    fn synthesize_instance(&mut self, target: &Val) -> Result<Option<(RTerm, Val)>> {
+        let class = match &**target {
+            Value::Induct(id, _) => *id,
+            _ => return Ok(None),
+        };
+        let candidates: Vec<usize> = self
+            .g
+            .instances
+            .iter()
+            .filter(|(c, _)| *c == class)
+            .map(|(_, i)| *i)
+            .collect();
+        self.last_instance_class = Some(class);
+        let start = self.instance_offsets.get(&class).copied().unwrap_or(0);
+        for inst in candidates.into_iter().skip(start) {
+            let snapshot: Vec<Option<Val>> =
+                self.metas.iter().map(|m| m.solution.clone()).collect();
+            let inst_ty = self.const_type(inst);
+            let mut cc = ConvCtx {
+                next: 1_000_000_000,
+                metas: Some(&mut self.metas),
+                skip: 0,
+                snapshot: Vec::new(),
+            };
+            if conv(self.g, &mut cc, &inst_ty, target) {
+                let term = t_const(inst);
+                let value = self.eval(&term);
+                return Ok(Some((term, value)));
+            }
+            // Backtrack: undo the assignments this candidate made.
+            for (i, sol) in snapshot.into_iter().enumerate() {
+                self.metas[i].solution = sol;
+            }
+        }
+        Ok(None)
     }
 
     /// Structural induction on a variable, compiled to the type's recursor.
@@ -1046,17 +1159,26 @@ impl<'g> Elab<'g> {
             Expr::By(ts) => self.check_tactics(ts, expected),
             Expr::Match { scrutinee, arms } => self.check_match(scrutinee, arms, expected),
             _ => {
+                // A class obligation may have been discharged with the wrong
+                // instance; try the next one before giving up.
+                for _ in 0..MAX_INSTANCE_ATTEMPTS {
+                    let (t, ty) = self.infer(e)?;
+                    let (t, ty) = self.insert_implicits(t, ty)?;
+                    if self.conv(&ty, expected) {
+                        return Ok(t);
+                    }
+                    if !self.next_instance() {
+                        break;
+                    }
+                }
                 let (t, ty) = self.infer(e)?;
                 let (t, ty) = self.insert_implicits(t, ty)?;
-                if self.conv(&ty, expected) {
-                    Ok(t)
-                } else {
-                    Err(Error::msg(format!(
-                        "type mismatch: expected {}, got {}",
-                        pp_value(self.g, expected),
-                        pp_value(self.g, &ty)
-                    )))
-                }
+                let _ = t;
+                Err(Error::msg(format!(
+                    "type mismatch: expected {}, got {}",
+                    pp_value(self.g, expected),
+                    pp_value(self.g, &ty)
+                )))
             }
         }
     }
@@ -2227,31 +2349,6 @@ fn validate_term(
 }
 
 /// Substitute `x` for the innermost variable (de Bruijn index `depth`) of `t`.
-fn subst_at(t: &RTerm, x: &RTerm, depth: u32) -> RTerm {
-    match &**t {
-        Term::Sort(l) => t_sort(*l),
-        Term::Var(i) => {
-            if *i == depth {
-                lift(x, depth, 0)
-            } else if *i > depth {
-                t_var(i - 1)
-            } else {
-                t_var(*i)
-            }
-        }
-        Term::Pi(a, b, imp) => Rc::new(Term::Pi(
-            subst_at(a, x, depth),
-            subst_at(b, x, depth + 1),
-            *imp,
-        )),
-        Term::Lam(b) => t_lam(subst_at(b, x, depth + 1)),
-        Term::App(f, y) => t_app(subst_at(f, x, depth), subst_at(y, x, depth)),
-        Term::Let(v, b) => t_let(subst_at(v, x, depth), subst_at(b, x, depth + 1)),
-        Term::Const(c) => t_const(*c),
-        Term::Lit(n) => t_lit(*n),
-        Term::Meta(i) => t_meta(*i),
-    }
-}
 
 /// Type-check a kernel term (with an optional expected type) and return its
 /// type.
@@ -2383,4 +2480,60 @@ fn elab_env(ctx: &[Binding]) -> Env {
         env = env.extend(v);
     }
     env
+}
+
+// ---------------------------------------------------------------------------
+// Value-level substitution
+// ---------------------------------------------------------------------------
+
+/// Replace the free variables of a value: `map` maps de Bruijn indices (in
+/// the value's scope) to their replacements.  Indices that are not in the
+/// map are left alone.
+fn subst_val(v: &Val, map: &std::collections::HashMap<usize, Val>) -> Val {
+    match &**v {
+        Value::Neutral(Neutral::Var(i)) => match map.get(i) {
+            Some(x) => x.clone(),
+            None => v.clone(),
+        },
+        Value::Neutral(Neutral::App(f, x)) => {
+            let nf = subst_neutral(f, map);
+            let nx = subst_val(x, map);
+            Rc::new(Value::Neutral(Neutral::App(Rc::new(nf), nx)))
+        }
+        Value::Neutral(Neutral::Const(c, args)) => {
+            let args: Vec<Val> = args.iter().map(|a| subst_val(a, map)).collect();
+            Rc::new(Value::Neutral(Neutral::Const(*c, args)))
+        }
+        Value::Induct(id, params) => {
+            let params: Vec<Val> = params.iter().map(|a| subst_val(a, map)).collect();
+            Rc::new(Value::Induct(*id, params))
+        }
+        Value::Ctor(id, idx, args) => {
+            let args: Vec<Val> = args.iter().map(|a| subst_val(a, map)).collect();
+            Rc::new(Value::Ctor(*id, *idx, args))
+        }
+        Value::QuotType(a, r) => Rc::new(Value::QuotType(subst_val(a, map), subst_val(r, map))),
+        Value::QuotMk(a, r, x) => Rc::new(Value::QuotMk(
+            subst_val(a, map),
+            subst_val(r, map),
+            subst_val(x, map),
+        )),
+        _ => v.clone(),
+    }
+}
+
+fn subst_neutral(n: &Neutral, map: &std::collections::HashMap<usize, Val>) -> Neutral {
+    match n {
+        Neutral::Var(i) => match map.get(i) {
+            Some(x) => match &**x {
+                Value::Neutral(Neutral::Var(j)) => Neutral::Var(*j),
+                _ => n.clone(),
+            },
+            None => n.clone(),
+        },
+        Neutral::App(f, x) => Neutral::App(Rc::new(subst_neutral(f, map)), subst_val(x, map)),
+        Neutral::Const(c, args) => {
+            Neutral::Const(*c, args.iter().map(|a| subst_val(a, map)).collect())
+        }
+    }
 }

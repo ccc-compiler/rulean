@@ -850,3 +850,40 @@ fn binary_quotient_lift_defines_and_computes() {
     )
     .unwrap();
 }
+
+#[test]
+fn instances_are_synthesised_for_class_arguments() {
+    rulean::run_source(
+        "structure Monoid (α : Type) where {\n\
+           mempty : α,\n\
+           mappend : α → α → α,\n\
+           mappend_empty : (a : α) → Eq α (mappend mempty a) a\n\
+         }\n\
+         instance NatMonoid : Monoid Nat :=\n\
+           Monoid.mk Nat 0 (fun a b => Nat.add a b) (fun a => Nat.zero_add)\n\
+         theorem mappend_empty {α : Type} {M : Monoid α} (a : α) :\n\
+           Eq α (Monoid.mappend α M (Monoid.mempty α M) a) a :=\n\
+           Monoid.mappend_empty α M a\n\
+         -- the instance is synthesised at the use site\n\
+         example (a : Nat) :\n\
+           Eq Nat (Monoid.mappend Nat NatMonoid (Monoid.mempty Nat NatMonoid) a) a :=\n\
+           mappend_empty a\n\
+         -- the class operations compute\n\
+         example (a b : Nat) :\n\
+           Eq Nat (Monoid.mappend Nat NatMonoid a b) (Nat.add a b) := rfl\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_right_instance_is_chosen_among_several() {
+    rulean::run_source(
+        "structure Zero (α : Type) where { zero : α }\n\
+         instance NatZero : Zero Nat := Zero.mk Nat 0\n\
+         instance BoolZero : Zero Bool := Zero.mk Bool Bool.false\n\
+         theorem z {α : Type} {Z : Zero α} : α := Z.zero\n\
+         example : Nat := z\n\
+         example : Bool := z\n",
+    )
+    .unwrap();
+}

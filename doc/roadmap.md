@@ -12,7 +12,7 @@ mathlib 級系統，需要依序補上什麼。
 | `Nat` 的 recursor | `Nat`/`Bool` 是內建常數（字面值會實際計算），因此無法對 Nat 做歸納證明 |
 | 宇宙多態 | recursor 分成 `Name.rec`（`Prop`）與 `Name.recType`（`Type`）兩個，而不是單一多態的 `Name.rec` |
 | 隱含參數 / 推論變數 | 每個引理都要手寫所有參數；`Pair.fst α β p` 這類呼叫冗長 |
-| typeclass / instance 搜尋 | 代數階層（group / ring / field）無法模組化；只能用 `section` 變數硬寫 |
+| typeclass / instance 搜尋 | ✅ 已完成（見里程碑 v21）；但 class 參數必須是隱含參數，且無 instance 優先序 |
 | quotient type | 無法用商建構 `Int`、`Rat`、`Real`（Cauchy 序列取商）、多項式環 |
 | 宇宙多態 | 只能用固定 `Type` / `Type n` |
 | `Prop` 上的 proof irrelevance、function extensionality、quotient soundness | 只能以公理形式另外宣告 |
@@ -103,7 +103,11 @@ mathlib 級系統，需要依序補上什麼。
    雙重否定、`x + (-x) = 0`、`neg` 對加法的分配。關鍵手法：`pairCong`
    （分量相等 ⇒ pair 相等）讓代表元層級的證明只需 Nat 的 AC 律，
    再用 `Quot.ind` 提升到商上。
-4. **v21：typeclass / instance 搜尋**。
+4. ~~**v21：typeclass / instance 搜尋**~~ ✅ 已完成——class 以 `structure`
+   宣告，`instance` 宣告把常數登記進 instance 表；隱含參數的型別是某個 class
+   時即為 obligation，elaborator 以 unification 搜尋 instance（多個候選時
+   會在型別檢查失敗後**回溯**改用下一個）。限制：class 的型別參數必須是
+   隱含參數（`{α : Type}`），否則搜尋時無法由 instance 決定。
 5. **v22：效能**——正規化快取、`opaque` 宣告。
 
 ## 目前的「誠實聲明」

@@ -145,6 +145,12 @@ pub enum Command {
         binders: Vec<Binder>,
         ty: Expr,
     },
+    /// `instance Name : Class := value`: a registered instance of a class.
+    Instance {
+        name: String,
+        ty: Expr,
+        body: Expr,
+    },
     Check(Expr),
     Eval(Expr),
     Section(Option<String>),

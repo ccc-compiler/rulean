@@ -11,6 +11,7 @@
 | `theorem name binders : type := term` | 定理，會檢查證明 |
 | `example binders : type := term` | 匿名定理，只檢查不加入環境 |
 | `axiom name binders : type` | 公理（只宣告型別） |
+| `instance name : type := term` | 登記一個 class 的 instance（型別須為結構/歸納型別） |
 | `section [name]` … `end [name]` | 區段；區段內的變數會自動成為參數 |
 | `variable binders` | 在目前區段加入變數 |
 | `structure name binders where { field : type, … }` | 記錄型別（單建構子的歸納型別） |
@@ -25,8 +26,8 @@ def id (α : Type) (x : α) : α := x
 def compose (α β γ : Type) (f : β → γ) (g : α → β) (x : α) : γ := f (g x)
 ```
 
-`{ … }` 與 `[ … ]` 括號的綁定目前只被解析、行為與 `( … )` 相同（隱含參數與
-推論尚未實作）。
+`{ … }` 括號的綱定宣告**隱含參數**（見第 8 節）；`[ … ]` 括號目前只被解析、
+行為與 `( … )` 相同。
 
 ## 2. 項
 
@@ -436,7 +437,43 @@ def bad : Nat := _
 -- expect-error: 無法推導這個洞
 ```
 
-## 9. Prelude
+## 9. Typeclass 與 instance
+
+**class 就是一個 `structure`**；`instance` 宣告把一個常數登記成該 class 的
+instance：
+
+```lean
+structure Monoid (α : Type) where {
+  mempty : α,
+  mappend : α → α → α,
+  mappend_empty : (a : α) → Eq α (mappend mempty a) a
+}
+
+instance NatMonoid : Monoid Nat :=
+  Monoid.mk Nat 0 (fun a b => Nat.add a b) (fun a => Nat.zero_add)
+
+-- 隱含參數的型別是某個 class 時，它就是一個 obligation：elaborator 會到
+-- instance 表裡搜尋，用 unification 比對該 class 的 instance 的型別；找到
+-- 就直接用它作為該參數的值。使用時不必寫出 instance。
+
+theorem mappend_empty {α : Type} {M : Monoid α} (a : α) :
+    Eq α (Monoid.mappend α M (Monoid.mempty α M) a) a :=
+  Monoid.mappend_empty α M a
+
+example (a : Nat) :
+    Eq Nat (Monoid.mappend Nat NatMonoid (Monoid.mempty Nat NatMonoid) a) a :=
+  mappend_empty a
+```
+
+注意事項：
+
+* class 的型別參數必須是**隱含參數**（`{α : Type}`）：搜尋時它還是
+  metavariable，才能由 instance 的型別決定。
+* 同一個 class 有多個 instance 時，依宣告順序嘗試；若因此型別檢查失敗，
+  elaborator 會**回溯**並改用下一個 instance。
+* instance 必須是「該 class 的型別」的常數（結構或歸納型別）。
+
+## 10. Prelude
 
 每個檔案在解析前會先載入 `src/prelude.lean`，其中用 Church 編碼定義了：
 
@@ -470,7 +507,7 @@ example : Exists Nat (fun n => n = 0) :=
 example (p : Prop) (h : Not (Not p)) : p := byContradiction p h
 ```
 
-## 10. 內建型別與運算
+## 11. 內建型別與運算
 
 | 名稱 | 說明 |
 | --- | --- |
@@ -492,7 +529,7 @@ example (p : Prop) (h : Not (Not p)) : p := byContradiction p h
 #eval Nat.beq 3 3
 ```
 
-## 11. 限制
+## 12. 限制
 
 - `Nat` 與 `Bool` 是內建的常數（`Nat` 沒有 recursor，因此無法對 Nat 做歸納）；
   其他歸納型別可用 `inductive` 宣告。

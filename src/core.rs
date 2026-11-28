@@ -229,6 +229,8 @@ pub struct Global {
     pub quot_mk: usize,
     pub quot_lift: usize,
     pub quot_ind: usize,
+    /// Registered typeclass instances: (class id, instance constant id).
+    pub instances: Vec<(usize, usize)>,
 }
 
 impl Default for Global {
@@ -262,6 +264,7 @@ impl Global {
             quot_mk: 0,
             quot_lift: 0,
             quot_ind: 0,
+            instances: Vec::new(),
         };
 
         let nat = g.add("Nat", t_sort(1), ConstKind::Axiom, 0);
@@ -493,6 +496,32 @@ pub fn lift(t: &RTerm, d: u32, cutoff: u32) -> RTerm {
         Term::Lam(b) => t_lam(lift(b, d, cutoff + 1)),
         Term::App(f, x) => t_app(lift(f, d, cutoff), lift(x, d, cutoff)),
         Term::Let(v, b) => t_let(lift(v, d, cutoff), lift(b, d, cutoff + 1)),
+        Term::Const(c) => t_const(*c),
+        Term::Lit(n) => t_lit(*n),
+        Term::Meta(i) => t_meta(*i),
+    }
+}
+
+pub fn subst_at(t: &RTerm, x: &RTerm, depth: u32) -> RTerm {
+    match &**t {
+        Term::Sort(l) => t_sort(*l),
+        Term::Var(i) => {
+            if *i == depth {
+                lift(x, depth, 0)
+            } else if *i > depth {
+                t_var(i - 1)
+            } else {
+                t_var(*i)
+            }
+        }
+        Term::Pi(a, b, imp) => Rc::new(Term::Pi(
+            subst_at(a, x, depth),
+            subst_at(b, x, depth + 1),
+            *imp,
+        )),
+        Term::Lam(b) => t_lam(subst_at(b, x, depth + 1)),
+        Term::App(f, y) => t_app(subst_at(f, x, depth), subst_at(y, x, depth)),
+        Term::Let(v, b) => t_let(subst_at(v, x, depth), subst_at(b, x, depth + 1)),
         Term::Const(c) => t_const(*c),
         Term::Lit(n) => t_lit(*n),
         Term::Meta(i) => t_meta(*i),

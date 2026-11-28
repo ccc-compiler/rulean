@@ -173,6 +173,30 @@ impl Driver {
                 self.g.add_axiom(name, tyterm, auto)?;
                 Ok(None)
             }
+            Command::Instance { name, ty, body } => {
+                let vars = self.active_vars();
+                let auto = self.active_names()?;
+                let all = vars;
+                let (tyterm, bodyterm) = elab_definition(&self.g, &all, Some(ty), body)?;
+                // The class is the head of the instance's type.
+                let class = {
+                    let mut el = Elab::new(&self.g);
+                    el.push_binders(&all)?;
+                    let (tt, _) = el.infer(ty)?;
+                    let tyval = el.eval_term(&tt);
+                    match &*tyval {
+                        crate::core::Value::Induct(id, _) => *id,
+                        _ => {
+                            return Err(Error::msg(
+                                "an instance must have a structure or inductive type",
+                            ))
+                        }
+                    }
+                };
+                let id = self.g.add_def(name, tyterm, bodyterm, auto)?;
+                self.g.instances.push((class, id));
+                Ok(None)
+            }
             Command::Check(e) => {
                 let vars = self.active_vars();
                 let ty = {
