@@ -105,6 +105,7 @@ prelude 另有 `Eq.symm`、`Eq.trans`、`Eq.rec`。
 | `have h : T := proof` | 在上下文中加入一個區域證明，繼續後續 tactic |
 | `induction x with \| ctor b… ih => t …` | 結構歸納：編譯成 recursor，每個建構子一個分支 |
 | `cases x with …` | 同 `induction`（語法別名，分支命名強調意圖） |
+| `simp [h1, h2, …]` | 反覆以規則重寫直到不動點，再用 `rfl` 收尾 |
 
 `rw` 會把目標中**所有**與被重寫項定義相等（conversion）的子項換掉，並用
 `Eq.rec`（反向時用 `Eq.symm`）搬運證明。若 `rw` 之後沒有其他 tactic，且剩下
@@ -127,6 +128,9 @@ example (a b : Nat) (h1 : a = b) (h2 : b = a) : a = a := by
   have h3 : a = b := h1;
   exact Eq.trans _ _ _ _ h3 h2
 ```
+
+`simp [h1, h2, …]` 則反覆套用規則（每輪取第一條命中的）直到沒有進展，再用
+`rfl` 關閉目標；步數上限 1000，防止對稱律之類的規則無限循環。
 
 `rw` 找不到被重寫項時會報錯：
 
@@ -350,6 +354,9 @@ theorem pred_or (n : Nat2) :
 注意：分支中的命題必須以該建構子**實例化**（`n` 已被 motive 抽象掉）；每個
 建構子都要有分支，分支的名稱數量要符合「建構子引數 + 歸納假設」。
 
+內建的 `Nat` 也可以歸納（`Nat.rec` 由 kernel 在字面值上歸約），
+`examples/natlib.lean` 以此證出 `add_zero`、`add_succ`、`add_comm`：
+
 ## 7. `match`（模式匹配）
 
 `match` 會被編譯成該歸納型別的 recursor（motive 為常數 motive `fun _ => T`），
@@ -426,6 +433,8 @@ def bad : Nat := _
 | `List`、`Option` | prelude 中的歸納型別（含 recursor） |
 | `Quot`、`Quot.mk`、`Quot.lift`、`Quot.ind` | 商型別（kernel 內建計算） |
 | `Quot.sound` | 公理：`r a b → Eq (Quot α r) (Quot.mk α r a) (Quot.mk α r b)` |
+| `Nat.rec`、`Nat.recType` | 內建 Nat 的遞迴子（kernel 在字面值上歸約） |
+| `Nat.zero_add`、`Nat.succ_add` | `Nat.add` 的定義方程（公理；其他算術定理由此導出） |
 
 並提供引理：`False.elim`、`Not.elim`、`And.intro/left/right/elim`、
 `Or.inl/inr/elim`、`Exists.intro/elim`、`Iff.intro/mp/mpr`、`byContradiction`。

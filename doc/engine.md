@@ -43,6 +43,9 @@ Sort(l) | Pi(dom, closure) | Lam(closure) | Nat(n) | Neutral(...)
 * `Value::Induct(id, params)` 是套用了參數的歸納型別；`Value::Ctor(id, index,
   args)` 是套用完整的建構子。
 * `Value::QuotType(α, r)` 是商型別；`Value::QuotMk(α, r, a)` 是代表元。
+* metavariable 記錄建立當下的 context 長度（`MetaEntry::ctx_len`）；zonk 時以
+  該深度為基準重新編號解，確保 tactic 區域繫結（歸納分支、`have`）下的解
+  不會失準。
 * `Global` 是常數表：`ConstDef { name, ty, kind, arity, auto_vars }`。
   `kind` 分為 `Def(body)`、`Axiom`、`Builtin(op)`、`Inductive(data)`、
   `Constructor(data, index)`、`Recursor(data, level)`。
@@ -103,6 +106,10 @@ recursor 的引數配置是「參數 → motive → 各建構子的分支 → �
 
 因此 recursor 的計算是**定義化**的，`List.recType … (List.cons a l)` 會直接
 歸約成分支的結果。
+
+`Nat.rec` / `Nat.recType` 由 kernel 在字面值 scrutinee 上歸約
+（`ConstKind::NatRec`）：`Nat.rec m z s 0 → z`、`Nat.rec m z s (k+1) →
+s k (Nat.rec m z s k)`；符號 scrutinee 則保持中性。
 
 商型別的計算由 kernel 提供（`ConstKind::QuotType / QuotMk / QuotLift /
 QuotInd`）：`Quot α r` 與 `Quot.mk α r a` 歸約成 canonical 值；

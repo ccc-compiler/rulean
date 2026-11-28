@@ -14,7 +14,8 @@ syntax:
   (`Eq.trans`), and rewriting (`rw`, including reverse `rw [← h]`)
 - implicit arguments (`{x : T}`) solved by unification, and `_` holes
 - a tiny tactic set behind `by`: `rfl`, `exact`, `assumption`, `rw [h1, h2]`,
-  `symm`, `apply`, `have`, and `induction`/`cases` compiled to recursors
+  `symm`, `apply`, `have`, `simp`, and `induction`/`cases` compiled to
+  recursors (including the builtin `Nat`)
 - `section` / `variable` blocks: declarations inside a section automatically
   take the section variables as parameters, and section lemmas apply those
   variables automatically
@@ -140,6 +141,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
 - `examples/structures.lean` — records, projections, eta, dot notation
 - `examples/inductive.lean` — inductive types, recursors, pattern matching
 - `examples/quotient.lean` — the integers as a quotient of pairs of naturals
+- `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
+  friends)
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)
 - `examples/ftc.lean` — the Fundamental Theorem of Calculus

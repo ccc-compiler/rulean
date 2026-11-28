@@ -60,8 +60,11 @@ mathlib 級系統，需要依序補上什麼。
    `Quot.sound` 公理；`examples/quotient.lean` 用它建構了整數（自然數對的
    商）並以 `Quot.lift` 定義了可計算的 negation。
    尚未完成：用 quotient 實際建構 `Int` / `Rat` 的完整函式庫（運算與律）。
+   另：`Nat` 的算術函式庫已從 `Nat.rec` + 兩條加法定義方程起步
+   （`examples/natlib.lean` 已證出 `add_zero` / `add_succ` / `add_comm`）。
 4. **戰術擴充**：`apply` ✅、`have` ✅、`induction` / `cases` ✅（編譯成
-   recursor，含歸納假設）；尚缺：`calc`、`simp`、`ring`、`linarith`。
+   recursor，含歸納假設；內建 `Nat` 也支援）、`simp` ✅；尚缺：`calc`、
+   `ring`、`linarith`。
 5. **從零建構分析**：極限與連續、`Real` 的完备性、導數、Riemann 積分，然後
    `examples/ftc.lean` 中的 `FTC_part1` 與 `deriv_sub_eq_zero_constant` 就能
    從公理降級為定理。
