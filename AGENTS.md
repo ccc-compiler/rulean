@@ -20,10 +20,13 @@
 
 ## Gotchas
 
-- `src/prelude.lean` is `include_str!`'d into every run (src/lib.rs:17) — it is loaded before every file, so a change to it affects all examples, tests, and doc snippets. Rebuild before judging its effect.
+- `src/prelude.lean` is `include_str!`'d into every run (src/lib.rs:17) — it is loaded before every file, so a change to it affects all examples, tests, and doc snippets. Rebuild before judging its effect. It now also carries the derived Nat AC laws (`Nat.add_comm` etc.) and `Quot.lift₂`.
 - `src/prelude.lag` is an unused empty file; the real prelude is `src/prelude.lean`.
 - `doc/roadmap.md` is partially stale and written in Traditional Chinese — it still lists e.g. "Nat recursor missing" though Nat induction/recursors now exist (v0.7.0). Trust the code, README, and tests over it.
-- Language is intentionally restricted (no typeclasses, no recursive defs, no overloaded notation; recursors come in `Name.rec` (Prop) / `Name.recType` (Type) pairs). Don't "fix" this; it's by design — see README "Notable restrictions".
+- Language is intentionally restricted (no recursive defs, no overloaded notation, no universe polymorphism; recursors come in `Name.rec` (Prop) / `Name.recType` (Type) pairs). Don't "fix" this; it's by design — see README "Notable restrictions".
+- `simp` uses **ordered rewriting**: a permutative rule (both sides equal up to renaming variables, e.g. commutativity) is applied only when the goal strictly decreases in the term order, and the rule is retried at each occurrence. This is why `simp [Nat.add_comm, ...]` terminates instead of hitting the step budget.
+- The term order is *not* substitution-stable, so AC rules can oscillate on **compound** atoms (`Pair.fst` applications); `simp` detects the cycle (repeated goal) and stops, but such goals need an explicit `calc`. See `examples/quotient.lean`'s `intAdd_respects`.
+- Typeclasses: a class is a `structure`, an `instance` is a registered constant, and an implicit binder whose type is a class is an obligation. The class's type parameter **must be implicit** (`{α : Type}`) — otherwise the search cannot determine it. See `examples/typeclass.lean`.
 
 ## Conventions
 

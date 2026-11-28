@@ -12,6 +12,7 @@
 | `example binders : type := term` | 匿名定理，只檢查不加入環境 |
 | `axiom name binders : type` | 公理（只宣告型別） |
 | `instance name : type := term` | 登記一個 class 的 instance（型別須為結構/歸納型別） |
+| `opaque name : type := term` | 宣告一個值：值在宣告時算一次，之後不再展開 |
 | `section [name]` … `end [name]` | 區段；區段內的變數會自動成為參數 |
 | `variable binders` | 在目前區段加入變數 |
 | `structure name binders where { field : type, … }` | 記錄型別（單建構子的歸納型別） |
@@ -472,6 +473,16 @@ example (a : Nat) :
 * 同一個 class 有多個 instance 時，依宣告順序嘗試；若因此型別檢查失敗，
   elaborator 會**回溯**並改用下一個 instance。
 * instance 必須是「該 class 的型別」的常數（結構或歸納型別）。
+
+`opaque` 與 `def` 的差別在於**展開**：普通 `def` 在正規化時會被展開，`opaque`
+的值則在宣告時算好並固定，之後不再重算（因此不能用 `opaque` 定義互相遞迴的
+資料）。`opaque` 不能宣告在含有變數的 section 裡（它的值不依賴上下文）。
+
+```lean
+opaque fortyTwo : Nat := 42
+example : Eq Nat fortyTwo 42 := rfl
+#eval fortyTwo
+```
 
 ## 10. Prelude
 

@@ -887,3 +887,25 @@ fn the_right_instance_is_chosen_among_several() {
     )
     .unwrap();
 }
+
+#[test]
+fn opaque_declarations_keep_their_value() {
+    let out = rulean::run_source(
+        "opaque fortyTwo : Nat := 42\n\
+         example : Eq Nat fortyTwo 42 := rfl\n\
+         #eval fortyTwo\n",
+    )
+    .unwrap();
+    assert_eq!(out, vec!["42"]);
+}
+
+#[test]
+fn opaque_cannot_capture_section_variables() {
+    assert!(rulean::run_source(
+        "section S\n\
+         variable (α : Type)\n\
+         opaque bad : Type := α\n\
+         end S\n",
+    )
+    .is_err());
+}

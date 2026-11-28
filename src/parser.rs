@@ -129,6 +129,15 @@ impl Parser {
                 let ty = self.parse_expr()?;
                 Ok(Command::Axiom { name, binders, ty })
             }
+            Tok::Opaque => {
+                self.bump();
+                let name = self.ident()?;
+                self.expect(Tok::Colon, "expected `:` after opaque name")?;
+                let ty = self.parse_expr()?;
+                self.expect(Tok::ColEq, "expected `:=`")?;
+                let body = self.parse_expr()?;
+                Ok(Command::Opaque { name, ty, body })
+            }
             Tok::Instance => {
                 self.bump();
                 let name = self.ident()?;

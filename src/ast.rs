@@ -151,6 +151,13 @@ pub enum Command {
         ty: Expr,
         body: Expr,
     },
+    /// `opaque Name : type := value`: a declaration whose value is computed
+    /// once and never unfolded again.
+    Opaque {
+        name: String,
+        ty: Expr,
+        body: Expr,
+    },
     Check(Expr),
     Eval(Expr),
     Section(Option<String>),

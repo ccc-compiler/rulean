@@ -173,6 +173,22 @@ impl Driver {
                 self.g.add_axiom(name, tyterm, auto)?;
                 Ok(None)
             }
+            Command::Opaque { name, ty, body } => {
+                let vars = self.active_vars();
+                if !vars.is_empty() {
+                    return Err(Error::msg(
+                        "`opaque` cannot be declared inside a section with variables",
+                    ));
+                }
+                let (tyterm, bodyterm) = elab_definition(&self.g, &[], Some(ty), body)?;
+                // The value is computed once, here, and never unfolded again.
+                let value = {
+                    let el = Elab::new(&self.g);
+                    el.eval_term(&bodyterm)
+                };
+                self.g.add_opaque(name, tyterm, value)?;
+                Ok(None)
+            }
             Command::Instance { name, ty, body } => {
                 let vars = self.active_vars();
                 let auto = self.active_names()?;

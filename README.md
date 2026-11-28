@@ -7,7 +7,7 @@ syntax:
 
 - dependent function types (`(x : A) → B`, `∀ x : A, B`, `A → B`)
 - universes `Prop`, `Type`, `Type n`
-- `def`, `theorem`, `example`, `axiom`
+- `def`, `theorem`, `example`, `axiom`, `opaque` (a value computed once)
 - lambdas, application, local `let`
 - `Nat` literals and arithmetic (`+ - * / ^`, `Nat.succ`, `Nat.beq`)
 - equality `a = b` with `rfl`, symmetry (`Eq.symm`), transitivity

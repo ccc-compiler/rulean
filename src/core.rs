@@ -173,6 +173,9 @@ pub struct InductiveData {
 #[derive(Debug)]
 pub enum ConstKind {
     Def(RTerm),
+    /// A declaration whose value is computed once, at declaration time, and
+    /// never unfolded again.
+    Opaque(Val),
     Axiom,
     Builtin(Builtin),
     /// The type former of an inductive type.
@@ -231,6 +234,10 @@ pub struct Global {
     pub quot_ind: usize,
     /// Registered typeclass instances: (class id, instance constant id).
     pub instances: Vec<(usize, usize)>,
+    /// The values of nullary definitions, computed once each: a definition
+    /// without arguments and without section variables has a value that does
+    /// not depend on the context.
+    pub cache: std::cell::RefCell<HashMap<usize, Val>>,
 }
 
 impl Default for Global {
@@ -265,6 +272,7 @@ impl Global {
             quot_lift: 0,
             quot_ind: 0,
             instances: Vec::new(),
+            cache: std::cell::RefCell::new(HashMap::new()),
         };
 
         let nat = g.add("Nat", t_sort(1), ConstKind::Axiom, 0);
@@ -434,6 +442,14 @@ impl Global {
         Ok(self.add_full(name, ty, kind, 0, auto_vars))
     }
 
+    /// Declare a constant whose value is computed once and never unfolded.
+    pub fn add_opaque(&mut self, name: &str, ty: RTerm, value: Val) -> Result<usize> {
+        if self.names.contains_key(name) {
+            return Err(Error::msg(format!("`{}` has already been declared", name)));
+        }
+        Ok(self.add_full(name, ty, ConstKind::Opaque(value), 0, Vec::new()))
+    }
+
     pub fn add_axiom(&mut self, name: &str, ty: RTerm, auto_vars: Vec<String>) -> Result<usize> {
         if self.names.contains_key(name) {
             return Err(Error::msg(format!("`{}` has already been declared", name)));
@@ -589,7 +605,23 @@ fn eval_const(g: &Global, id: usize, args: Vec<Val>) -> Val {
     let def = &g.consts[id];
     match &def.kind {
         ConstKind::Def(body) => {
+            if args.is_empty() && def.auto_vars.is_empty() {
+                // The value does not depend on the context: compute it once.
+                if let Some(v) = g.cache.borrow().get(&id) {
+                    return v.clone();
+                }
+                let v = eval(g, &Env::new(), body);
+                g.cache.borrow_mut().insert(id, v.clone());
+                return v;
+            }
             let mut v = eval(g, &Env::new(), body);
+            for a in &args {
+                v = apply(g, v, a.clone());
+            }
+            v
+        }
+        ConstKind::Opaque(v) => {
+            let mut v = v.clone();
             for a in &args {
                 v = apply(g, v, a.clone());
             }
