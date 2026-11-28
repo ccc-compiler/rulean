@@ -726,3 +726,38 @@ fn nat_multiplication_is_proved_by_induction() {
     )
     .unwrap();
 }
+
+#[test]
+fn calc_chains_equations_with_trans() {
+    rulean::run_source(
+        "axiom f : Nat → Nat\n\
+         axiom g : Nat → Nat\n\
+         axiom hf : (n : Nat) → f n = g n\n\
+         axiom hg : (n : Nat) → g n = n\n\
+         theorem chain (n : Nat) : Eq Nat (f (f n)) n := by\n\
+           calc {\n\
+             f (f n) = g (f n) := hf (f n),\n\
+             g (f n) = g (g n) := congrArg Nat Nat g (f n) (g n) (hf n),\n\
+             g (g n) = g n := hg (g n),\n\
+             g n = n := hg n\n\
+           }\n\
+         theorem two_step (a b c : Nat) (h1 : a = b) (h2 : b = c) : Eq Nat a c := by\n\
+           calc {\n\
+             a = b := h1,\n\
+             b = c := h2\n\
+           }\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn calc_rejects_a_broken_chain() {
+    assert!(rulean::run_source(
+        "theorem bad (a b c : Nat) (h1 : a = b) (h2 : b = c) : Eq Nat a c := by\n\
+           calc {\n\
+             a = b := h1,\n\
+             a = c := h2\n\
+           }\n",
+    )
+    .is_err());
+}

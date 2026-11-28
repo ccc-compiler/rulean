@@ -60,6 +60,10 @@ inductive Option (α : Type) where {
   some : α → Option α
 }
 
+-- Function congruence (derivable from Eq.rec; stated as an axiom here).
+axiom congrArg (α β : Type) (f : α → β) (a b : α) (h : Eq α a b) :
+    Eq β (f a) (f b)
+
 -- Recursion on the builtin Nat.  The types are declared here; the kernel
 -- supplies the reduction on literal scrutinees (see install_nat_rec).
 axiom Nat.rec (m : Nat → Prop) :

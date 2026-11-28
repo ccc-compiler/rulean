@@ -701,6 +701,34 @@ impl Parser {
                 let e = self.parse_expr()?;
                 Ok(Tactic::Exact(Box::new(e)))
             }
+            Tok::Ident(s) if s == "calc" => {
+                self.bump();
+                self.expect(Tok::LBrace, "expected `{` after `calc`")?;
+                let mut steps = Vec::new();
+                loop {
+                    if self.eat(&Tok::RBrace) {
+                        break;
+                    }
+                    // Parse the sides below the `=` precedence so that the
+                    // step's own `=` is not consumed as an Eq.
+                    let lhs = self.parse_binop(4)?;
+                    self.expect(Tok::Eq, "expected `=` in calc step")?;
+                    let rhs = self.parse_binop(4)?;
+                    self.expect(Tok::ColEq, "expected `:=` in calc step")?;
+                    let proof = self.parse_expr()?;
+                    steps.push(CalcStep { lhs, rhs, proof });
+                    if self.eat(&Tok::Comma) {
+                        continue;
+                    }
+                    self.expect(Tok::RBrace, "expected `}` after calc steps")?;
+                    break;
+                }
+                if steps.len() < 2 {
+                    let (l, c) = self.here();
+                    return Err(Error::at(l, c, "`calc` needs at least two steps"));
+                }
+                Ok(Tactic::Calc(steps))
+            }
             Tok::Ident(s) if s == "simp" => {
                 self.bump();
                 let mut rules = Vec::new();

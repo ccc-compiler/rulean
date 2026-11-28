@@ -611,6 +611,110 @@ impl<'g> Elab<'g> {
         Ok(term)
     }
 
+    /// A chain of equations `a = b := p₁, b = c := p₂, ...` proving the goal
+    /// `a = z`: the first step's left side must match the goal's left side,
+    /// the last step's right side must match the goal's right side, and the
+    /// steps are combined with Eq.trans.
+    fn tac_calc(&mut self, steps: &[CalcStep], expected: &Val) -> Result<RTerm> {
+        let (alpha_, goal_lhs, goal_rhs) = match &**expected {
+            Value::Neutral(Neutral::Const(c, args)) if *c == self.g.eq && args.len() == 3 => {
+                (args[0].clone(), args[1].clone(), args[2].clone())
+            }
+            _ => {
+                return Err(Error::msg(format!(
+                    "`calc` needs an equality goal, got {}",
+                    pp_value(self.g, expected)
+                )))
+            }
+        };
+
+        // Elaborate each step: the two sides must have the same type, each
+        // step must start where the previous one ended, and the proof must
+        // have the step's type.
+        let mut proofs: Vec<RTerm> = Vec::new();
+        let mut side_vals: Vec<Val> = Vec::new();
+        let mut alpha: Option<Val> = None;
+        for (i, step) in steps.iter().enumerate() {
+            let (lt, lty) = self.infer(&step.lhs)?;
+            let (rt, rty) = self.infer(&step.rhs)?;
+            if !self.conv(&lty, &rty) {
+                return Err(Error::msg(format!(
+                    "`calc` step {} sides have different types: {} vs {}",
+                    i + 1,
+                    pp_value(self.g, &lty),
+                    pp_value(self.g, &rty)
+                )));
+            }
+            if i == 0 {
+                if !self.conv(&lty, &alpha_) {
+                    return Err(Error::msg(format!(
+                        "`calc` steps have type {}, but the goal's type is {}",
+                        pp_value(self.g, &lty),
+                        pp_value(self.g, &alpha_)
+                    )));
+                }
+            } else {
+                let lval = self.eval(&lt);
+                if !self.conv(&side_vals[2 * i - 1], &lval) {
+                    return Err(Error::msg(format!(
+                        "`calc` step {} does not start where the previous one ended",
+                        i + 1
+                    )));
+                }
+            }
+            if alpha.is_none() {
+                alpha = Some(lty.clone());
+            }
+            side_vals.push(self.eval(&lt));
+            side_vals.push(self.eval(&rt));
+        }
+        if !self.conv(&side_vals[side_vals.len() - 1], &goal_rhs) {
+            return Err(Error::msg(format!(
+                "`calc` chain ends at {} but the goal's right side is {}",
+                pp_value(self.g, &side_vals[side_vals.len() - 1]),
+                pp_value(self.g, &goal_rhs)
+            )));
+        }
+        // The first step's left side must be the goal's left side.
+        if !self.conv(&side_vals[0], &goal_lhs) {
+            return Err(Error::msg(format!(
+                "`calc` chain starts at {} but the goal's left side is {}",
+                pp_value(self.g, &side_vals[0]),
+                pp_value(self.g, &goal_lhs)
+            )));
+        }
+
+        let alpha_val = alpha.expect("calc steps have a type");
+        for (i, step) in steps.iter().enumerate() {
+            let expected_ty = Rc::new(Value::Neutral(Neutral::Const(
+                self.g.eq,
+                vec![
+                    alpha_val.clone(),
+                    side_vals[2 * i].clone(),
+                    side_vals[2 * i + 1].clone(),
+                ],
+            )));
+            proofs.push(self.check(&step.proof, &expected_ty)?);
+        }
+
+        // Eq.trans α a b c p₁ (Eq.trans ... pₙ₋₁ pₙ).
+        let mut term = proofs[proofs.len() - 1].clone();
+        for i in (0..steps.len() - 1).rev() {
+            let a = quote(self.g, self.ctx.len(), &alpha_val);
+            let b = quote(self.g, self.ctx.len(), &side_vals[2 * i]);
+            let c = quote(self.g, self.ctx.len(), &side_vals[2 * i + 1]);
+            let d = quote(self.g, self.ctx.len(), &side_vals[side_vals.len() - 1]);
+            let trans = t_const(self.g.eq_trans);
+            let t1 = t_app(trans, a);
+            let t2 = t_app(t1, b);
+            let t3 = t_app(t2, c);
+            let t4 = t_app(t3, d);
+            let t5 = t_app(t4, proofs[i].clone());
+            term = t_app(t5, term);
+        }
+        Ok(term)
+    }
+
     fn apply_pi(&mut self, ty: &Val, arg: &RTerm) -> Result<Val> {
         let Value::Pi(_, clo, _) = &**ty else {
             return Err(Error::msg("expected a function type"));
@@ -1087,6 +1191,14 @@ impl<'g> Elab<'g> {
                     ));
                 }
                 self.tac_simp(rules, expected)
+            }
+            Tactic::Calc(steps) => {
+                if !rest.is_empty() {
+                    return Err(Error::msg(
+                        "`calc` closes the goal; remove trailing tactics",
+                    ));
+                }
+                self.tac_calc(steps, expected)
             }
             Tactic::Symm => self.tac_symm(rest, expected),
             Tactic::Rw(rules) => self.tac_rw(rules, rest, expected),

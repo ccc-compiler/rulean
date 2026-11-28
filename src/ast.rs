@@ -58,11 +58,22 @@ pub enum Tactic {
         scrutinee: Box<Expr>,
         cases: Vec<IndCase>,
     },
+    /// `calc { a = b := proof, b = c := proof ... }`: a chain of equations,
+    /// combined with Eq.trans.
+    Calc(Vec<CalcStep>),
     Rw(Vec<RwRule>),
     /// `simp [h1, h2, ...]`: rewrite with the rules repeatedly until no rule
     /// makes progress, then try to close the goal with `rfl`.
     Simp(Vec<RwRule>),
     Symm,
+}
+
+/// One step of a `calc` chain: `lhs = rhs := proof`.
+#[derive(Clone, Debug)]
+pub struct CalcStep {
+    pub lhs: Expr,
+    pub rhs: Expr,
+    pub proof: Expr,
 }
 
 /// One branch of an `induction` / `cases` tactic.
