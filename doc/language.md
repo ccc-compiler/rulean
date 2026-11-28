@@ -542,12 +542,15 @@ example (p : Prop) (h : Not (Not p)) : p := byContradiction p h
 
 ## 12. 限制
 
-- `Nat` 與 `Bool` 是內建的常數（`Nat` 沒有 recursor，因此無法對 Nat 做歸納）；
-  其他歸納型別可用 `inductive` 宣告。
-- 有隱含參數（`{x : T}`），但沒有 typeclass、instance 搜尋與命名參數；
-  隱含參數只能靠 unification 求解。
-- 有商型別（`Quot` + `Quot.sound` 公理）；沒有 proof irrelevance、function
-  extensionality；`classical` 與 `Quot.sound` 是 prelude 中僅有的兩個邏輯公理。
-- 沒有遞迴定義（宣告時名字尚未進入環境）。
+- `Nat` 與 `Bool` 是內建的常數；`Nat` 的 recursor（`Nat.rec` / `Nat.recType`）
+  在 prelude 中宣告，其餘歸納型別可用 `inductive` 宣告。
+- 有隱含參數（`{x : T}`）與 typeclass（class 即 `structure`，`instance` 登錄
+  instance，由 elaborator 搜尋），但沒有命名參數；隱含參數只能靠 unification
+  求解，且 class 的型別參數必須是隱含參數。
+- 有商型別（`Quot` + `Quot.sound` 公理）與 curried 的 `Quot.lift₂`；
+  沒有 proof irrelevance、function extensionality；`classical` 與 `Quot.sound`
+  是 prelude 中僅有的兩個邏輯公理。
+- 沒有遞迴定義（宣告時名字尚未進入環境）；`inductive` 型別可用其 recursor
+  以 `match` 或 `induction` 寫結構遞迴。
 - `let` 使用 `let x := e; body` 形式（分號，不是排版）。
 - 程式碼區塊沒有版面縮排語意，行末即為命令邊界。

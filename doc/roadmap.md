@@ -84,6 +84,57 @@ mathlib 級系統，需要依序補上什麼。
    `examples/fta.lean` 中的 `liouville` 與 `poly_inv_*` 也能降級為定理。
 7. **效能**：快取正規化結果、`opaque` 宣告、heartbeat 限制、平行化。
 
+## 通往 mathlib：總目標、驗收標準與兩條路線
+
+**總目標**：讓 rulean 能夠「正確驗證 mathlib」。
+
+「驗證 mathlib」有兩種意思，必須分開談，兩者的工作量差一個數量級：
+
+* **(A) 驗證 mathlib 的數學內容**：在 rulean 裡重建一個 mathlib 等價的核心
+  函式庫（`Std` + `Mathlib` 的一個子集），把 mathlib 的定理**移植**進來，
+  由 rulean 的 kernel 檢查。數學內容確實被 rulean 驗證 ✓，但被檢查的原始碼
+  是移植版本，不是 Lean 4 原始碼。
+  → **這是接下來的主線（v23–v31）：可行、有價、每一步都有可驗證的產出。**
+* **(B) 直接 typecheck Lean 4 mathlib 的原始碼**：需要一個 Lean 4 前端
+  （`macro`/`macro_rules`、`notation`/`infix`、`syntax`、`elab`、`attribute`、
+  `deriving`、`mutual`/`partial`/`unsafe`、module/`import` 系統）**加上**
+  `Init`/`Std` 的重寫與移植。這是數年量級的工作。
+  → **排在 (A) 之後**；只有在 kernel 與函式庫基礎穩固、且已證明 rulean 值得
+  複刻 Lean 4 的投資之後才啟動（v32+）。
+
+**「正確」的驗收標準**（本計畫以此為完成定義）：
+
+1. 每個移植檔案都由 rulean 的 kernel（`src/core.rs`）逐項檢查 ✓；
+2. 每個定理依賴的公理可稽核（`#print axioms` 類似的功能），只允許明列的
+   公理（`classical`、`Quot.sound`、`propext`（若加入））✓；
+3. 證明項可匯出，並由**獨立的第二個檢查器**重新檢查（交叉驗證 kernel）✓；
+4. mathlib 原始檔與 rulean 移植檔之間有對照清單（覆蓋率表，見
+   `doc/mathlib-coverage.md`）✓。
+
+### 主線 (A) 的階段劃分
+
+| 階段 | 里程碑 | 產出 | 為何 mathlib 需要它 |
+| --- | --- | --- | --- |
+| I. 語言地基 | v23–v25 | 遞迴定義、模式匹配、決策程序型 tactic | 任何函式庫都要能定義遞迴函式、寫 pattern match、用自動證明線性/多項式等式 |
+| II. 核心庫 | v26–v27 | `Fin`/`List`/`Order` 等價於 `Std` 的基礎庫 | mathlib 的每一個檔案都建立在這些之上 |
+| III. 數學內容 | v28–v30 | 代數、集合/有限型、分析的移植檔案 | 這就是「驗證 mathlib 的數學內容」本身 |
+| IV. 稽核 | v31 | 公理稽核、term 匯出、獨立檢查器、覆蓋率表 | 讓「正確驗證」可被外部檢查，而不只是自我宣稱 |
+
+### 各階段的關鍵風險
+
+* **移植成本**：mathlib 的證明大量使用 `omega`/`linarith`/`ring`/`simp`
+  的自動化與 `calc`/`obtain`/`rcases` 的組合子。rulean 目前只有 `simp`、
+  `rw`、`calc`、`induction`、`exact`；自動化不足會讓「移植」退化成
+  「重寫證明」。→ v25 的 tactic 投資是槓桿最大的地方。
+* **真實性**：mathlib 的 `Real` 是從 Cauchy 序列的商建構的（數千行）。
+  rulean 應把 `Real` 當作**公理化的完备有序域**（如 `examples/ftc.lean`
+  現況），並在文件中明確標示這是假設，而非「從零建構實數」。
+  → 因此「mathlib 的分析部分」永遠是「在一個更強的公理基礎上」✓，誠實聲明
+  要寫清楚。
+* **(B) 路線的誘惑**：不要因為 (B) 才叫「mathlib」就去追 Lean 4 前端。
+  先做 (A)——它是可控的，而且 (A) 的成果（kernel + 函式庫 + 稽核）本身就是
+  有價值的交付物。
+
 ## 里程碑（依序）
 
 1. ~~**v18：有序改寫**~~ ✅ 已完成——simp 對可交換律等 permutative 規則加入
@@ -112,6 +163,43 @@ mathlib 級系統，需要依序補上什麼。
    `def` 的值做正規化快取（同一個值只算一次），並新增 `opaque` 宣告（值在
    宣告時算好、之後不再展開）。尚未完成：heartbeat／step 限制（目前只有
    `simp` 有步數上限）、平行化、以及針對**帶參數**常數的快取。
+
+### 通往 mathlib 的里程碑
+
+6. **v23：遞迴定義**——`def` 允許結構遞迴（對 `inductive` 型別與內建 `Nat`
+   做終止性檢查），加上 `mutual` 區塊與 `partial`/`unsafe` 逃生門。
+   驗收：`examples/listlib.lean`（`List.map`/`foldl`/`length` 與其引理）
+   與 `examples/natlib.lean` 改用真正的遞迴定義。
+7. **v24：模式匹配擴充**——巢狀樣式、多重選擇（`| p | q`）、`if`/guard、
+   `Option`/`List` 樣式、字面值樣式；`Decidable` 與 `if` 的編譯。
+   驗收：同一個 `examples/listlib.lean` 用 idiomatic 樣式重寫。
+8. **v25：決策程序型 tactic**——`omega`（Presburger 線性整數算術）、
+   `ring`（多項式正規化）、`norm_num`、`field_simp`、`linarith` 的核心。
+   驗收：`examples/algebralib.lean` 中環/群/格的引理大量改用這些 tactic。
+9. **v26：核心庫 I**——`Fin`、`Prod`/`Sigma`/`Subtype`、`Function`、`Equiv`、
+   `Bool`/`Decidable`/`DecidableEq`，以及 `List` 的完整定理集（`append`、
+   `map`、`foldl`、`filter`、`length` 的引理）。
+   驗收：`examples/listlib.lean` 與 `examples/fin.lean`。
+10. **v27：順序與格**——`Preorder`/`PartialOrder`/`LinearOrder`/`Lattice`/
+    `CompleteLattice`（以 typeclass 宣告）與其基本定理；`Real` 改為
+    公理化的完备有序域（明確標示為假設）。
+    驗收：`examples/orderlib.lean`。
+11. **v28：代數階層**——`Monoid`/`Group`/`Ring`/`Field`/`Module`，
+    含 `extends`（superclass）與預設 instance；`Rat`、`Complex`。
+    驗收：`examples/algebra.lean`（以 typeclass 取代 `examples/group.lean`
+    的 section 變數寫法）。
+12. **v29：集合與有限型**——`Set`、`Finset`/`Multiset`、`Fintype`、`Card`。
+    驗收：`examples/setlib.lean`。
+13. **v30：分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
+    微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
+    的假設逐步降級為定理，剩餘的公理明確列出）。
+14. **v31：稽核與交叉驗證**——公理稽核（`#print axioms` 類似功能）、
+    證明項匯出、獨立的第二檢查器、mathlib 覆蓋率表。
+    驗收：`doc/mathlib-coverage.md` 有實際覆蓋率，且匯出的項能被第二個
+    檢查器接受。
+15. **v32+：Lean 4 前端（路線 (B)）**——`notation`/`syntax`/`macro`/
+    `macro_rules`/`elab`/`attribute`/`deriving`/`mutual`、module 系統、
+    `Init`/`Std` 移植。**這是另一個量級的專案，須在 (A) 完成後重新評估。**
 
 ## 目前的「誠實聲明」
 
