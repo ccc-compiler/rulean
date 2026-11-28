@@ -585,3 +585,26 @@ fn quot_lift_computes_on_mk() {
     )
     .unwrap();
 }
+
+#[test]
+fn simp_rewrites_repeatedly_and_closes_with_rfl() {
+    rulean::run_source(
+        "axiom f : Nat → Nat\n\
+         axiom h1 : f 0 = 1\n\
+         axiom h2 : f 1 = 2\n\
+         example : f (f 0) = 2 := by simp [h1, h2]\n\
+         example : f 0 = 1 := by simp [h1]\n\
+         example (n : Nat) : n + 0 = n + 0 := by simp []\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn simp_reports_a_stuck_goal() {
+    assert!(rulean::run_source(
+        "axiom f : Nat → Nat\n\
+         axiom h1 : f 0 = 1\n\
+         example : f 0 = 2 := by simp [h1]\n",
+    )
+    .is_err());
+}

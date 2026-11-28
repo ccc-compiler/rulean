@@ -59,6 +59,9 @@ pub enum Tactic {
         cases: Vec<IndCase>,
     },
     Rw(Vec<RwRule>),
+    /// `simp [h1, h2, ...]`: rewrite with the rules repeatedly until no rule
+    /// makes progress, then try to close the goal with `rfl`.
+    Simp(Vec<RwRule>),
     Symm,
 }
 

@@ -490,6 +490,59 @@ impl<'g> Elab<'g> {
         Ok(term)
     }
 
+    /// Rewrite with the given rules repeatedly (rounds over all rules, each
+    /// round applying the first rule that matches) until no rule makes
+    /// progress, then close the goal with `rfl`.
+    ///
+    /// A step budget guards against permutative rules (e.g. commutativity)
+    /// that would otherwise loop forever.
+    fn tac_simp(&mut self, rules: &[RwRule], expected: &Val) -> Result<RTerm> {
+        const STEP_BUDGET: usize = 1000;
+        let mut goal = expected.clone();
+        let mut infos: Vec<RewriteInfo> = Vec::new();
+        let mut steps = 0usize;
+        loop {
+            let mut progressed = false;
+            for rule in rules {
+                steps += 1;
+                if steps > STEP_BUDGET {
+                    return Err(Error::msg(format!(
+                        "`simp` exceeded {} rewrite steps (a rule may be permutative)",
+                        STEP_BUDGET
+                    )));
+                }
+                if let Ok((new_goal, info)) = self.rewrite_once(rule, &goal) {
+                    goal = new_goal;
+                    infos.push(info);
+                    progressed = true;
+                    break;
+                }
+            }
+            if !progressed {
+                break;
+            }
+        }
+        // Build the proof: the innermost rewrite is applied first, so fold the
+        // Eq.rec wrappers from the last info to the first.
+        let mut term = self.elab_rfl(&goal)?;
+        for info in infos.into_iter().rev() {
+            term = t_app(
+                t_app(
+                    t_app(
+                        t_app(
+                            t_app(t_app(t_const(self.g.eq_rec), info.alpha), info.motive),
+                            info.source,
+                        ),
+                        info.target,
+                    ),
+                    term,
+                ),
+                info.eq,
+            );
+        }
+        Ok(term)
+    }
+
     fn apply_pi(&mut self, ty: &Val, arg: &RTerm) -> Result<Val> {
         let Value::Pi(_, clo, _) = &**ty else {
             return Err(Error::msg("expected a function type"));
@@ -958,6 +1011,14 @@ impl<'g> Elab<'g> {
                     ));
                 }
                 self.tac_induction(scrutinee, cases, expected)
+            }
+            Tactic::Simp(rules) => {
+                if !rest.is_empty() {
+                    return Err(Error::msg(
+                        "`simp` closes the goal; remove trailing tactics",
+                    ));
+                }
+                self.tac_simp(rules, expected)
             }
             Tactic::Symm => self.tac_symm(rest, expected),
             Tactic::Rw(rules) => self.tac_rw(rules, rest, expected),

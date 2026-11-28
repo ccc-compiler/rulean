@@ -701,6 +701,26 @@ impl Parser {
                 let e = self.parse_expr()?;
                 Ok(Tactic::Exact(Box::new(e)))
             }
+            Tok::Ident(s) if s == "simp" => {
+                self.bump();
+                let mut rules = Vec::new();
+                if self.eat(&Tok::LBracket) {
+                    loop {
+                        if self.eat(&Tok::RBracket) {
+                            break;
+                        }
+                        let reverse = self.eat(&Tok::LeftArrow);
+                        let expr = self.parse_expr()?;
+                        rules.push(RwRule { expr, reverse });
+                        if self.eat(&Tok::Comma) {
+                            continue;
+                        }
+                        self.expect(Tok::RBracket, "expected `]` after simp lemmas")?;
+                        break;
+                    }
+                }
+                Ok(Tactic::Simp(rules))
+            }
             Tok::Ident(s) if s == "rw" => {
                 self.bump();
                 self.expect(Tok::LBracket, "expected `[` after `rw`")?;
