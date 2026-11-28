@@ -1,4 +1,4 @@
-# mini-lean
+# rulean
 
 A tiny, fast **Lean-like dependently typed proof engine** written in Rust.
 
@@ -55,7 +55,7 @@ or build the binary once:
 
 ```sh
 cargo build --release
-./target/release/mini-lean examples/proofs.lean
+./target/release/rulean examples/proofs.lean
 ```
 
 Each `#eval` / `#check` prints one line. Errors are reported as

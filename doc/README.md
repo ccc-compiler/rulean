@@ -1,6 +1,6 @@
-# mini-lean 文件
+# rulean 文件
 
-`mini-lean` 是一個用 Rust 寫的迷你 Lean 相依型別證明引擎。它有真正的
+`rulean` 是一個用 Rust 寫的迷你 Lean 相依型別證明引擎。它有真正的
 kernel（以 NbE 做定型與正規化），而不是玩具直譯器。
 
 | 文件 | 內容 |
@@ -16,13 +16,13 @@ kernel（以 NbE 做定型與正規化），而不是玩具直譯器。
 ```sh
 cargo run --release -- examples/basics.lean   # 執行範例
 cargo test                                   # 執行測試
-cargo build --release && ./target/release/mini-lean examples/ftc.lean
+cargo build --release && ./target/release/rulean examples/ftc.lean
 ```
 
 指令列介面只有一個參數：
 
 ```text
-mini-lean <file.lean>
+rulean <file.lean>
 ```
 
 每個 `#eval` / `#check` 各輸出一行；錯誤以

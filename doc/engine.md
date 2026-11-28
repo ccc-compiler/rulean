@@ -1,6 +1,6 @@
 # 引擎架構
 
-`mini-lean` 的核心是一個以 **normalization by evaluation (NbE)** 實作的
+`rulean` 的核心是一個以 **normalization by evaluation (NbE)** 實作的
 dependently typed kernel，外加一層表面語法的雙向elaborator。
 
 ```
@@ -18,7 +18,7 @@ dependently typed kernel，外加一層表面語法的雙向elaborator。
 | `src/core.rs` | 核心項 `Term`、語意值 `Value`、環境 `Env`、`Global`、conversion、NbE、內建 prelude |
 | `src/elab.rs` | 雙向elaborator：定型、`by` tactic 的執行、`structure` 的程式碼生成 |
 | `src/pretty.rs` | 語意值的 pretty printer |
-| `src/prelude.lean` | 用 mini-lean 語法寫的邏輯庫，每個檔案執行前載入 |
+| `src/prelude.lean` | 用 rulean 語法寫的邏輯庫，每個檔案執行前載入 |
 | `src/lib.rs` | `Driver`：命令執行、section 變數管理、`run_source` / `run_file` |
 | `src/main.rs` | CLI |
 
@@ -125,7 +125,7 @@ motive 所在的宇宙（`Prop` 或 `Type`）由 `Elab::universe` 追蹤：在
 
 `Nat`、`Bool`、`Bool.true/false`、`Eq`、`Eq.refl`、`Eq.symm`、`Eq.trans`、
 `Eq.rec`，以及 `Nat.add/mul/sub/div/pow/succ/beq`（`Builtin` 型態，會實際
-計算）。另外 `src/prelude.lean` 用 mini-lean 語法定義了邏輯庫，以及 `List`
+計算）。另外 `src/prelude.lean` 用 rulean 語法定義了邏輯庫，以及 `List`
 與 `Option` 兩個歸納型別。`Eq.rec` 的型別為
 
 ```text

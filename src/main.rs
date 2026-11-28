@@ -3,12 +3,12 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
-        eprintln!("usage: mini-lean <file.lean>");
+        eprintln!("usage: rulean <file.lean>");
         return ExitCode::from(2);
     }
 
     let path = &args[0];
-    match mini_lean::run_file(path) {
+    match rulean::run_file(path) {
         Ok(lines) => {
             for line in lines {
                 println!("{}", line);

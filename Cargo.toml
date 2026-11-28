@@ -1,15 +1,20 @@
 [package]
-name = "mini-lean"
-version = "0.1.0"
+name = "rulean"
+version = "0.5.0"
 edition = "2021"
-description = "A tiny, fast Lean-like dependently typed proof engine"
+description = "A tiny, fast Lean-like dependently typed proof engine with a real kernel"
+license = "MIT"
+repository = "https://github.com/ccc-compiler/rulean"
+readme = "README.md"
+keywords = ["lean", "theorem-prover", "dependent-types", "proof-assistant", "logic"]
+categories = ["compilers", "science"]
 
 [lib]
-name = "mini_lean"
+name = "rulean"
 path = "src/lib.rs"
 
 [[bin]]
-name = "mini-lean"
+name = "rulean"
 path = "src/main.rs"
 
 [profile.release]
