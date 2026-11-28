@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -842,11 +843,22 @@ pub struct ConvCtx<'m> {
     /// Metavariable solutions.  `None` when comparing values that cannot
     /// contain metavariables (e.g. inside quotation).
     pub metas: Option<&'m mut Vec<MetaEntry>>,
+    /// Ordered-rewriting occurrence skipping: while positive, a successful
+    /// match is not abstracted; the counter is decremented and the
+    /// metavariable solutions are rolled back to `snapshot`, so that later
+    /// occurrences are matched with fresh assignments.
+    pub skip: usize,
+    pub snapshot: Vec<Option<Val>>,
 }
 
 impl<'m> ConvCtx<'m> {
     pub fn without_metas(next: usize) -> ConvCtx<'m> {
-        ConvCtx { next, metas: None }
+        ConvCtx {
+            next,
+            metas: None,
+            skip: 0,
+            snapshot: Vec::new(),
+        }
     }
 }
 
@@ -978,6 +990,15 @@ pub fn sort_level(v: &Val) -> Option<Level> {
 /// `target` with a fresh variable at `target_level`.  The returned term lives
 /// under one extra binder (the abstraction variable), so callers should wrap
 /// it in a `Lam`.  `found` is set when at least one occurrence was replaced.
+/// Restore every metavariable solution to the context's snapshot.
+fn rollback_metas(cc: &mut ConvCtx) {
+    if let Some(metas) = cc.metas.as_deref_mut() {
+        for (i, sol) in cc.snapshot.iter().enumerate() {
+            metas[i].solution = sol.clone();
+        }
+    }
+}
+
 pub fn quote_abstract(
     g: &Global,
     cc: &mut ConvCtx,
@@ -988,8 +1009,21 @@ pub fn quote_abstract(
     found: &mut bool,
 ) -> RTerm {
     if conv(g, cc, target, v) {
-        *found = true;
-        return t_var((depth - 1 - target_level) as u32);
+        if cc.skip > 0 {
+            // Skip this occurrence: roll back the metavariable assignments it
+            // made, so the next occurrence is matched from scratch.
+            cc.skip -= 1;
+            rollback_metas(cc);
+        } else {
+            *found = true;
+            return t_var((depth - 1 - target_level) as u32);
+        }
+    } else if !*found {
+        // A failed match may still have assigned metavariables before
+        // discovering the mismatch; undo them so later occurrences are
+        // matched with fresh assignments.  Once a match has been accepted,
+        // its assignments must be kept.
+        rollback_metas(cc);
     }
     match &**v {
         Value::Sort(l) => t_sort(*l),
@@ -1097,4 +1131,181 @@ fn quote_abstract_neutral(
             t
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Ordered rewriting
+// ---------------------------------------------------------------------------
+
+/// Flatten an application spine into its head and arguments.
+fn spine(n: &Neutral) -> (Neutral, Vec<Val>) {
+    match n {
+        Neutral::App(f, x) => {
+            let (h, mut args) = spine(f);
+            args.push(x.clone());
+            (h, args)
+        }
+        Neutral::Var(_) => (n.clone(), Vec::new()),
+        Neutral::Const(c, args) => (Neutral::Const(*c, Vec::new()), args.clone()),
+    }
+}
+
+fn rank(v: &Val) -> u8 {
+    match &**v {
+        Value::Nat(_) => 0,
+        Value::Meta(_) => 1,
+        Value::Sort(_) => 2,
+        Value::Neutral(_) => 3,
+        Value::Induct(..) => 4,
+        Value::QuotType(..) => 5,
+        Value::Ctor(..) => 6,
+        Value::QuotMk(..) => 7,
+        Value::Pi(..) => 8,
+        Value::Lam(_) => 9,
+    }
+}
+
+fn lex_vals(g: &Global, xs: &[Val], ys: &[Val]) -> Ordering {
+    xs.iter()
+        .zip(ys.iter())
+        .map(|(x, y)| value_order(g, x, y))
+        .find(|o| o.is_ne())
+        .unwrap_or_else(|| xs.len().cmp(&ys.len()))
+}
+
+fn ord_closures(g: &Global, c1: &Closure, c2: &Closure) -> Ordering {
+    let v = Rc::new(Value::Neutral(Neutral::Var(usize::MAX)));
+    value_order(
+        g,
+        &apply_closure(g, c1, v.clone()),
+        &apply_closure(g, c2, v),
+    )
+}
+
+/// A total order on values, used by ordered rewriting: `simp` applies a
+/// permutative rule (one whose sides are equal up to renaming variables, e.g.
+/// commutativity) only when it strictly decreases the goal in this order.
+/// The order is a lexicographic structural comparison, so it is well-founded
+/// and every accepted permutative step makes progress towards a canonical
+/// orientation.
+pub fn value_order(g: &Global, a: &Val, b: &Val) -> Ordering {
+    rank(a).cmp(&rank(b)).then_with(|| match (&**a, &**b) {
+        (Value::Nat(x), Value::Nat(y)) => x.cmp(y),
+        (Value::Sort(x), Value::Sort(y)) => x.cmp(y),
+        (Value::Meta(x), Value::Meta(y)) => x.cmp(y),
+        (Value::Neutral(n1), Value::Neutral(n2)) => ord_neutral(g, n1, n2),
+        (Value::Induct(i1, p1), Value::Induct(i2, p2)) => {
+            i1.cmp(i2).then_with(|| lex_vals(g, p1, p2))
+        }
+        (Value::Ctor(id1, i1, a1), Value::Ctor(id2, i2, a2)) => id1
+            .cmp(id2)
+            .then_with(|| i1.cmp(i2))
+            .then_with(|| lex_vals(g, a1, a2)),
+        (Value::QuotType(a1, r1), Value::QuotType(a2, r2)) => {
+            value_order(g, a1, a2).then_with(|| value_order(g, r1, r2))
+        }
+        (Value::QuotMk(a1, r1, x1), Value::QuotMk(a2, r2, x2)) => value_order(g, a1, a2)
+            .then_with(|| value_order(g, r1, r2))
+            .then_with(|| value_order(g, x1, x2)),
+        (Value::Pi(d1, c1, i1), Value::Pi(d2, c2, i2)) => value_order(g, d1, d2)
+            .then_with(|| i1.cmp(i2))
+            .then_with(|| ord_closures(g, c1, c2)),
+        (Value::Lam(c1), Value::Lam(c2)) => ord_closures(g, c1, c2),
+        _ => Ordering::Equal,
+    })
+}
+
+fn ord_neutral(g: &Global, n1: &Neutral, n2: &Neutral) -> Ordering {
+    let (h1, xs1) = spine(n1);
+    let (h2, xs2) = spine(n2);
+    let head = |h: &Neutral| match h {
+        Neutral::Var(_) => (0u8, 0usize),
+        Neutral::Const(c, _) => (1u8, *c),
+        Neutral::App(..) => (2u8, 0usize),
+    };
+    head(&h1)
+        .cmp(&head(&h2))
+        .then_with(|| match (&h1, &h2) {
+            (Neutral::Var(x), Neutral::Var(y)) => x.cmp(y),
+            (Neutral::Const(c1, _), Neutral::Const(c2, _)) => c1.cmp(c2),
+            _ => Ordering::Equal,
+        })
+        .then_with(|| lex_vals(g, &xs1, &xs2))
+}
+
+/// True when the two values are identical up to a renaming of their free
+/// variables and metavariables — the shape of a permutative rule such as
+/// `a + b = b + a` or `(a + b) + c = (b + a) + c`.
+pub fn values_are_permutative(g: &Global, a: &Val, b: &Val) -> bool {
+    fn bind(map: &mut HashMap<usize, usize>, x: usize, y: usize) -> bool {
+        map.insert(x, y).map_or(true, |old| old == y)
+    }
+    fn go(g: &Global, a: &Val, b: &Val, map: &mut HashMap<usize, usize>) -> bool {
+        // Free variables and metavariables both participate in the renaming.
+        let atom = |v: &Val| match &**v {
+            Value::Meta(i) => Some(*i),
+            Value::Neutral(Neutral::Var(i)) => Some(*i),
+            _ => None,
+        };
+        if let (Some(x), Some(y)) = (atom(a), atom(b)) {
+            return bind(map, x, y);
+        }
+        match (&**a, &**b) {
+            (Value::Nat(x), Value::Nat(y)) => x == y,
+            (Value::Sort(x), Value::Sort(y)) => x == y,
+            (Value::Induct(i1, p1), Value::Induct(i2, p2)) => {
+                i1 == i2
+                    && p1.len() == p2.len()
+                    && p1.iter().zip(p2.iter()).all(|(x, y)| go(g, x, y, map))
+            }
+            (Value::Ctor(id1, i1, a1), Value::Ctor(id2, i2, a2)) => {
+                id1 == id2
+                    && i1 == i2
+                    && a1.len() == a2.len()
+                    && a1.iter().zip(a2.iter()).all(|(x, y)| go(g, x, y, map))
+            }
+            (Value::QuotType(a1, r1), Value::QuotType(a2, r2)) => {
+                go(g, a1, a2, map) && go(g, r1, r2, map)
+            }
+            (Value::QuotMk(a1, r1, x1), Value::QuotMk(a2, r2, x2)) => {
+                go(g, a1, a2, map) && go(g, r1, r2, map) && go(g, x1, x2, map)
+            }
+            (Value::Neutral(n1), Value::Neutral(n2)) => {
+                let (h1, xs1) = spine(n1);
+                let (h2, xs2) = spine(n2);
+                match (&h1, &h2) {
+                    (Neutral::Var(i), Neutral::Var(j)) => {
+                        xs1.len() == xs2.len()
+                            && bind(map, *i, *j)
+                            && xs1.iter().zip(xs2.iter()).all(|(x, y)| go(g, x, y, map))
+                    }
+                    (Neutral::Const(c1, _), Neutral::Const(c2, _)) => {
+                        c1 == c2
+                            && xs1.len() == xs2.len()
+                            && xs1.iter().zip(xs2.iter()).all(|(x, y)| go(g, x, y, map))
+                    }
+                    _ => false,
+                }
+            }
+            (Value::Pi(d1, c1, i1), Value::Pi(d2, c2, i2)) => {
+                i1 == i2
+                    && go(g, d1, d2, map)
+                    && go(
+                        g,
+                        &apply_closure(g, c1, Rc::new(Value::Neutral(Neutral::Var(usize::MAX)))),
+                        &apply_closure(g, c2, Rc::new(Value::Neutral(Neutral::Var(usize::MAX)))),
+                        map,
+                    )
+            }
+            (Value::Lam(c1), Value::Lam(c2)) => go(
+                g,
+                &apply_closure(g, c1, Rc::new(Value::Neutral(Neutral::Var(usize::MAX)))),
+                &apply_closure(g, c2, Rc::new(Value::Neutral(Neutral::Var(usize::MAX)))),
+                map,
+            ),
+            _ => false,
+        }
+    }
+    let mut map = HashMap::new();
+    go(g, a, b, &mut map)
 }

@@ -14,7 +14,9 @@ syntax:
   (`Eq.trans`), and rewriting (`rw`, including reverse `rw [← h]`)
 - implicit arguments (`{x : T}`) solved by unification, and `_` holes
 - a tiny tactic set behind `by`: `rfl`, `exact`, `assumption`, `rw [h1, h2]`,
-  `symm`, `apply`, `have`, `simp`, `calc` chains, and
+  `symm`, `apply`, `have`, `simp` (with ordered rewriting, so permutative
+  rules such as commutativity terminate and AC rearrangements close
+  automatically), `calc` chains, and
   `induction`/`cases` compiled to recursors (including the builtin
   `Nat`)
 - `section` / `variable` blocks: declarations inside a section automatically

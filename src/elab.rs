@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 use crate::ast::*;
@@ -18,6 +19,10 @@ struct RewriteInfo {
     source: RTerm,
     target: RTerm,
     eq: RTerm,
+    /// The rule's two sides are equal up to a renaming of variables
+    /// (commutativity and friends); `simp` only applies such rules when they
+    /// decrease the goal in the term order.
+    permutative: bool,
 }
 
 pub struct Elab<'g> {
@@ -95,6 +100,8 @@ impl<'g> Elab<'g> {
         let mut c = ConvCtx {
             next: self.ctx.len(),
             metas: Some(&mut self.metas),
+            skip: 0,
+            snapshot: Vec::new(),
         };
         conv(self.g, &mut c, a, b)
     }
@@ -562,8 +569,13 @@ impl<'g> Elab<'g> {
     /// round applying the first rule that matches) until no rule makes
     /// progress, then close the goal with `rfl`.
     ///
-    /// A step budget guards against permutative rules (e.g. commutativity)
-    /// that would otherwise loop forever.
+    /// Ordered rewriting: a permutative rule (one whose sides are equal up to
+    /// renaming variables, e.g. commutativity) is applied only when the
+    /// rewritten goal is strictly smaller in the term order; the same holds
+    /// for a rewrite that leaves the goal definitionally unchanged.  This
+    /// gives AC rules a canonical orientation and keeps them terminating, so
+    /// a step budget is only a last-resort guard against looping
+    /// non-permutative rules.
     fn tac_simp(&mut self, rules: &[RwRule], expected: &Val) -> Result<RTerm> {
         const STEP_BUDGET: usize = 1000;
         let mut goal = expected.clone();
@@ -579,7 +591,41 @@ impl<'g> Elab<'g> {
                         STEP_BUDGET
                     )));
                 }
-                if let Ok((new_goal, info)) = self.rewrite_once(rule, &goal) {
+                // A permutative rule is tried at every occurrence until one
+                // strictly decreases the goal; other rules only get their
+                // first occurrence.
+                let mut skip = 0usize;
+                let outcome = loop {
+                    steps += 1;
+                    if steps > STEP_BUDGET {
+                        return Err(Error::msg(format!(
+                            "`simp` exceeded {} rewrite steps (a rule may be permutative)",
+                            STEP_BUDGET
+                        )));
+                    }
+                    match self.rewrite_once(rule, &goal, skip) {
+                        Err(_) => break None,
+                        Ok((new_goal, info)) => {
+                            let no_op = conv(
+                                self.g,
+                                &mut ConvCtx::without_metas(self.ctx.len()),
+                                &goal,
+                                &new_goal,
+                            );
+                            if (info.permutative || no_op)
+                                && value_order(self.g, &new_goal, &goal) != Ordering::Less
+                            {
+                                if info.permutative {
+                                    skip += 1;
+                                    continue;
+                                }
+                                break None;
+                            }
+                            break Some((new_goal, info));
+                        }
+                    }
+                };
+                if let Some((new_goal, info)) = outcome {
                     goal = new_goal;
                     infos.push(info);
                     progressed = true;
@@ -1246,7 +1292,7 @@ impl<'g> Elab<'g> {
             }
             return self.check_tactics(rest, expected);
         };
-        let (new_expected, info) = self.rewrite_once(rule, expected)?;
+        let (new_expected, info) = self.rewrite_once(rule, expected, 0)?;
         let p = self.tac_rw(&rules[1..], rest, &new_expected)?;
         let proof = t_app(
             t_app(
@@ -1298,7 +1344,15 @@ impl<'g> Elab<'g> {
         }
     }
 
-    fn rewrite_once(&mut self, rule: &RwRule, expected: &Val) -> Result<(Val, RewriteInfo)> {
+    /// Match the rule against the goal and rewrite the first occurrence that
+    /// is not skipped (`skip` occurrences are passed over, each matched with
+    /// fresh metavariable assignments).
+    fn rewrite_once(
+        &mut self,
+        rule: &RwRule,
+        expected: &Val,
+        skip: usize,
+    ) -> Result<(Val, RewriteInfo)> {
         let (ht, hty) = self
             .infer(&rule.expr)
             .map_err(|e| e.prepend(&format!("in rewrite rule {}:", pp_expr(&rule.expr))))?;
@@ -1319,6 +1373,7 @@ impl<'g> Elab<'g> {
         if matches!(&*lhs, Value::Meta(_)) {
             return Err(Error::msg("rw rule has an unconstrained left-hand side"));
         }
+        let permutative = values_are_permutative(self.g, &lhs, &rhs);
 
         let d = self.ctx.len();
         let (target, replacement, eq) = if rule.reverse {
@@ -1341,9 +1396,14 @@ impl<'g> Elab<'g> {
 
         let target_level = self.ctx.len();
         let mut found = false;
+        // Skipped occurrences must not leave their metavariable assignments
+        // behind, so the walk can roll back to this snapshot.
+        let snapshot: Vec<Option<Val>> = self.metas.iter().map(|m| m.solution.clone()).collect();
         let mut cc = ConvCtx {
             next: 1_000_000_000,
             metas: Some(&mut self.metas),
+            skip,
+            snapshot,
         };
         let body = quote_abstract(
             self.g,
@@ -1376,6 +1436,7 @@ impl<'g> Elab<'g> {
             source: replacement_term,
             target: self.subst_metas(d, &quote(self.g, d, &target)),
             eq: self.subst_metas(d, &eq),
+            permutative,
         };
         Ok((new_expected, info))
     }
@@ -1389,6 +1450,8 @@ impl<'g> Elab<'g> {
                 let mut cc = ConvCtx {
                     next: self.ctx.len(),
                     metas: Some(&mut self.metas),
+                    skip: 0,
+                    snapshot: Vec::new(),
                 };
                 if conv(self.g, &mut cc, x, y) {
                     let depth = self.ctx.len();

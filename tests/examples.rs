@@ -761,3 +761,55 @@ fn calc_rejects_a_broken_chain() {
     )
     .is_err());
 }
+
+#[test]
+fn simp_applies_commutativity_via_ordered_rewriting() {
+    rulean::run_source(
+        "axiom add_comm_ax {n m : Nat} : Nat.add n m = Nat.add m n\n\
+         example (a b : Nat) : Eq Nat (Nat.add a b) (Nat.add b a) := by\n\
+           simp [add_comm_ax]\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn simp_terminates_where_commutativity_would_loop() {
+    // Before ordered rewriting these hit the rewrite-step budget: the rule
+    // kept flipping `n + n` and `a + b` back and forth.
+    rulean::run_source(
+        "axiom add_comm_ax {n m : Nat} : Nat.add n m = Nat.add m n\n\
+         example (n : Nat) : Eq Nat (Nat.add n n) (Nat.add n n) := by\n\
+           simp [add_comm_ax]\n\
+         example (a b : Nat) (h : Eq Nat a b) :\n\
+           Eq Nat (Nat.add a b) (Nat.add b a) := by simp [add_comm_ax]\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn simp_normalises_associative_commutative_rearrangements() {
+    rulean::run_source(
+        "axiom add_assoc_ax {a b c : Nat} :\n\
+           Eq Nat (Nat.add (Nat.add a b) c) (Nat.add a (Nat.add b c))\n\
+         axiom add_comm_ax {n m : Nat} : Nat.add n m = Nat.add m n\n\
+         axiom add_left_comm_ax {a b c : Nat} :\n\
+           Eq Nat (Nat.add a (Nat.add b c)) (Nat.add b (Nat.add a c))\n\
+         example (a b c : Nat) :\n\
+           Eq Nat (Nat.add (Nat.add a b) c) (Nat.add (Nat.add b a) c) := by\n\
+           simp [add_assoc_ax, add_comm_ax, add_left_comm_ax]\n\
+         example (a b c d : Nat) :\n\
+           Eq Nat (Nat.add (Nat.add a b) (Nat.add c d))\n\
+                  (Nat.add (Nat.add a c) (Nat.add b d)) := by\n\
+           simp [add_assoc_ax, add_comm_ax, add_left_comm_ax]\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn simp_still_rejects_an_unprovable_commutativity_goal() {
+    assert!(rulean::run_source(
+        "axiom add_comm_ax {n m : Nat} : Nat.add n m = Nat.add m n\n\
+         example (a b : Nat) : Eq Nat (Nat.add a b) a := by simp [add_comm_ax]\n",
+    )
+    .is_err());
+}

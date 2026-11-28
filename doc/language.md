@@ -105,7 +105,7 @@ prelude 另有 `Eq.symm`、`Eq.trans`、`Eq.rec`。
 | `have h : T := proof` | 在上下文中加入一個區域證明，繼續後續 tactic |
 | `induction x with \| ctor b… ih => t …` | 結構歸納：編譯成 recursor，每個建構子一個分支 |
 | `cases x with …` | 同 `induction`（語法別名，分支命名強調意圖） |
-| `simp [h1, h2, …]` | 反覆以規則重寫直到不動點，再用 `rfl` 收尾 |
+| `simp [h1, h2, …]` | 反覆以規則重寫直到不動點，再用 `rfl` 收尾；對可交換律等 permutative 規則採用有序改寫 |
 | `calc { a = b := p₁, b = c := p₂ }` | 等式鏈：以 `Eq.trans` 串接各步 |
 
 `rw` 會把目標中**所有**與被重寫項定義相等（conversion）的子項換掉，並用
@@ -131,7 +131,13 @@ example (a b : Nat) (h1 : a = b) (h2 : b = a) : a = a := by
 ```
 
 `simp [h1, h2, …]` 則反覆套用規則（每輪取第一條命中的）直到沒有進展，再用
-`rfl` 關閉目標；步數上限 1000，防止對稱律之類的規則無限循環。
+`rfl` 關閉目標。對 **permutative 規則**（兩端在變數改名後相同的規則，如交換律
+`a + b = b + a`、左交換律 `a + (b + c) = b + (a + c)`），`simp` 採用**有序改寫**
+（ordered rewriting）：只在重寫後的目標在項序上**嚴格變小**時才接受，且會逐個
+嘗試各個出現位置，直到找到使目標變小的那一個。因此交換律不會無限循環，而是把
+AC（結合＋交換）問題自動重排成典範形式——搭配 `add_assoc`、`add_comm`、
+`add_left_comm` 三條規則，各種項的重排會自動完成。步數上限 1000 僅作為兜底
+保護。
 
 `rw` 找不到被重寫項時會報錯：
 
@@ -143,6 +149,20 @@ example : f 1 = 1 := by rw [h]
 ```
 
 （上面這段預期會報錯：`rw failed: did not find `f 0` in the goal`。）
+
+有序改寫讓 AC 重排全自動——四項和的重排一行搞定：
+
+```lean
+axiom add_assoc_ax {a b c : Nat} :
+  Eq Nat (Nat.add (Nat.add a b) c) (Nat.add a (Nat.add b c))
+axiom add_comm_ax {n m : Nat} : Nat.add n m = Nat.add m n
+axiom add_left_comm_ax {a b c : Nat} :
+  Eq Nat (Nat.add a (Nat.add b c)) (Nat.add b (Nat.add a c))
+example (a b c d : Nat) :
+    Eq Nat (Nat.add (Nat.add a b) (Nat.add c d))
+           (Nat.add (Nat.add a c) (Nat.add b d)) := by
+  simp [add_assoc_ax, add_comm_ax, add_left_comm_ax]
+```
 
 ## 4. `section` / `variable`
 

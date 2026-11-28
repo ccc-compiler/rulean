@@ -70,9 +70,10 @@ mathlib 級系統，需要依序補上什麼。
    `add4_swap`——四項和的重排，商上 well-definedness 的關鍵引理）。
 4. **戰術擴充**：`apply` ✅、`have` ✅、`induction` / `cases` ✅（編譯成
    recursor，含歸納假設；內建 `Nat` 也支援）、`simp` ✅、`calc` ✅（等式鏈 +
-   `congrArg`）；尚缺：`ring`、`linarith`、**有序改寫**（simp 對可交換律的
-   permutative 規則目前會觸發步數上限；加入項序後 AC 重排可全自動，
-   這也是 `Int` well-definedness 證明能縮短的关键）。
+   `congrArg`）、**有序改寫** ✅（simp 對 permutative 規則——兩端在變數改名後
+   相同的規則，如交換律——採用項序：只在重寫後目標嚴格變小時接受，並逐個
+   出現位置嘗試；AC 重排全自動，`examples/natlib.lean` 的證明已縮短為每個
+   歸納分支一行 `simp`）；尚缺：`ring`、`linarith`。
 5. **從零建構分析**：極限與連續、`Real` 的完备性、導數、Riemann 積分，然後
    `examples/ftc.lean` 中的 `FTC_part1` 與 `deriv_sub_eq_zero_constant` 就能
    從公理降級為定理。
@@ -80,6 +81,16 @@ mathlib 級系統，需要依序補上什麼。
 6. **從零建構複分析**：整函數、Cauchy 積分定理、Liouville 定理，然後
    `examples/fta.lean` 中的 `liouville` 與 `poly_inv_*` 也能降級為定理。
 7. **效能**：快取正規化結果、`opaque` 宣告、heartbeat 限制、平行化。
+
+## 里程碑（依序）
+
+1. ~~**v18：有序改寫**~~ ✅ 已完成——simp 對可交換律等 permutative 規則加入
+   項序，AC 重排全自動；natlib 的證明大幅縮短。
+2. **v19：Quot.lift₂ / curried lift**——商上的二元函數（整數加法
+   well-definedness 的機制；`Quot.ind` 已備，需組合或內建）。
+3. **v20：Int 函式庫**——加法、負號、交換/結合律。
+4. **v21：typeclass / instance 搜尋**。
+5. **v22：效能**——正規化快取、`opaque` 宣告。
 
 ## 目前的「誠實聲明」
 
