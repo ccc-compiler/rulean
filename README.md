@@ -145,7 +145,9 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   `mul_neg`, and friends
 - `examples/structures.lean` — records, projections, eta, dot notation
 - `examples/inductive.lean` — inductive types, recursors, pattern matching
-- `examples/quotient.lean` — the integers as a quotient of pairs of naturals
+- `examples/quotient.lean` — the integers as a quotient of pairs of naturals,
+  with addition and negation and their laws (commutativity, associativity,
+  zero, double negation, `x + (-x) = 0`)
 - `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
   friends)
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and

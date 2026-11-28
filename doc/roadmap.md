@@ -59,7 +59,8 @@ mathlib 級系統，需要依序補上什麼。
    kernel 內建 `Quot` / `Quot.mk` / `Quot.lift` / `Quot.ind`（定義化歸約）與
    `Quot.sound` 公理；`examples/quotient.lean` 用它建構了整數（自然數對的
    商）並以 `Quot.lift` 定義了可計算的 negation。
-   尚未完成：用 quotient 實際建構 `Int` / `Rat` 的完整函式庫（運算與律）。
+   尚未完成：以 quotient 建構 `Rat`（有理數）與 `Real`（實數）的函式庫；
+   `Int` 的運算與律已完成（見里程碑 v20）。
    阻塞點已排除：curried 二元 lift 已完成——prelude 內建 `Quot.lift₂`
    （以 `Quot.lift` + `Quot.ind` 組合而成的高階證明項，商上二元函數的
    well-definedness 機制；reflexivity 作為顯式參數），
@@ -97,7 +98,11 @@ mathlib 級系統，需要依序補上什麼。
    `Quot.lift₂`（`Quot.lift` + `Quot.ind` 組合的二元 lift；為讓 prelude
    內的定義能計算，`install_quot` 改為在每條 prelude 命令後即時安裝）。
    `examples/quotient.lean` 以它定義整數加法（計算 + well-definedness）。
-3. **v20：Int 函式庫**——加法、負號、交換/結合律。
+3. ~~**v20：Int 函式庫**~~ ✅ 已完成——`examples/quotient.lean` 以商的形式
+   建構整數，並證出加法與負號的定律：交換律、結合律、左右單位元、
+   雙重否定、`x + (-x) = 0`、`neg` 對加法的分配。關鍵手法：`pairCong`
+   （分量相等 ⇒ pair 相等）讓代表元層級的證明只需 Nat 的 AC 律，
+   再用 `Quot.ind` 提升到商上。
 4. **v21：typeclass / instance 搜尋**。
 5. **v22：效能**——正規化快取、`opaque` 宣告。
 

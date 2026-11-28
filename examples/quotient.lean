@@ -178,3 +178,145 @@ theorem intAdd_well_defined :
     int_one_two_eq_two_three
 
 #eval intAdd (intOf 2 3) (intOf 3 5)
+-- Pair congruence: equal components give equal pairs (via eta).
+
+theorem pairCong (α β : Type) (A B : Pair α β)
+    (hf : Eq α (Pair.fst α β A) (Pair.fst α β B))
+    (hs : Eq β (Pair.snd α β A) (Pair.snd α β B)) :
+    Eq (Pair α β) A B :=
+  Eq.trans (Pair α β) A
+    (Pair.mk α β (Pair.fst α β A) (Pair.snd α β A)) B
+    (Eq.symm (Pair α β) (Pair.mk α β (Pair.fst α β A) (Pair.snd α β A)) A
+      (Pair.eta α β A))
+    (Eq.trans (Pair α β) (Pair.mk α β (Pair.fst α β A) (Pair.snd α β A))
+      (Pair.mk α β (Pair.fst α β B) (Pair.snd α β A)) B
+      (congrArg α (Pair α β)
+        (fun x => Pair.mk α β x (Pair.snd α β A))
+        (Pair.fst α β A) (Pair.fst α β B) hf)
+      (Eq.trans (Pair α β) (Pair.mk α β (Pair.fst α β B) (Pair.snd α β A))
+        (Pair.mk α β (Pair.fst α β B) (Pair.snd α β B)) B
+        (congrArg β (Pair α β)
+          (fun x => Pair.mk α β (Pair.fst α β B) x)
+          (Pair.snd α β A) (Pair.snd α β B) hs)
+        (Pair.eta α β B)))
+
+-- More explicit-argument helpers for the prelude's implicit-binder laws.
+theorem addComm (a b : Nat) : Eq Nat (Nat.add a b) (Nat.add b a) := Nat.add_comm
+theorem addZero (a : Nat) : Eq Nat (Nat.add a 0) a := Nat.add_zero
+theorem zeroAdd (a : Nat) : Eq Nat (Nat.add 0 a) a := Nat.zero_add
+
+-- mk-level computation lemmas: everything reduces on constructors
+theorem intAdd_comm_mk (p q : Pair Nat Nat) :
+    Eq Int (intAdd (intOfP p) (intOfP q)) (intAdd (intOfP q) (intOfP p)) :=
+  congrArg (Pair Nat Nat) Int intOfP (intAddF p q) (intAddF q p)
+    (pairCong Nat Nat (intAddF p q) (intAddF q p)
+      (addComm (Pair.fst Nat Nat p) (Pair.fst Nat Nat q))
+      (addComm (Pair.snd Nat Nat p) (Pair.snd Nat Nat q)))
+
+theorem intAdd_assoc_mk (p q r : Pair Nat Nat) :
+    Eq Int (intAdd (intAdd (intOfP p) (intOfP q)) (intOfP r))
+           (intAdd (intOfP p) (intAdd (intOfP q) (intOfP r))) :=
+  congrArg (Pair Nat Nat) Int intOfP (intAddF (intAddF p q) r) (intAddF p (intAddF q r))
+    (pairCong Nat Nat (intAddF (intAddF p q) r) (intAddF p (intAddF q r))
+      (addAssoc (Pair.fst Nat Nat p) (Pair.fst Nat Nat q) (Pair.fst Nat Nat r))
+      (addAssoc (Pair.snd Nat Nat p) (Pair.snd Nat Nat q) (Pair.snd Nat Nat r)))
+
+theorem intAdd_zero_mk (p : Pair Nat Nat) :
+    Eq Int (intAdd (intOfP p) (intOf 0 0)) (intOfP p) :=
+  congrArg (Pair Nat Nat) Int intOfP (intAddF p (Pair.mk Nat Nat 0 0)) p
+    (pairCong Nat Nat (intAddF p (Pair.mk Nat Nat 0 0)) p
+      (addZero (Pair.fst Nat Nat p))
+      (addZero (Pair.snd Nat Nat p)))
+
+theorem zero_intAdd_mk (p : Pair Nat Nat) :
+    Eq Int (intAdd (intOf 0 0) (intOfP p)) (intOfP p) :=
+  congrArg (Pair Nat Nat) Int intOfP (intAddF (Pair.mk Nat Nat 0 0) p) p
+    (pairCong Nat Nat (intAddF (Pair.mk Nat Nat 0 0) p) p
+      (zeroAdd (Pair.fst Nat Nat p))
+      (zeroAdd (Pair.snd Nat Nat p)))
+
+theorem intNeg_intNeg_mk (p : Pair Nat Nat) :
+    Eq Int (intNeg (intNeg (intOfP p))) (intOfP p) :=
+  congrArg (Pair Nat Nat) Int intOfP (intSwap (intSwap p)) p
+    (Pair.eta Nat Nat p)
+
+theorem intNeg_intAdd_mk (p q : Pair Nat Nat) :
+    Eq Int (intNeg (intAdd (intOfP p) (intOfP q)))
+           (intAdd (intNeg (intOfP p)) (intNeg (intOfP q))) := rfl
+
+theorem intAdd_right_neg_mk (p : Pair Nat Nat) :
+    Eq Int (intAdd (intOfP p) (intNeg (intOfP p))) (intOf 0 0) :=
+  Quot.sound (Pair Nat Nat) intRel (intAddF p (intSwap p)) (Pair.mk Nat Nat 0 0)
+    (by rw [Nat.add_zero]; rw [Nat.add_zero]; rw [Nat.add_comm])
+
+-- the general laws, by induction on the quotients
+theorem intAdd_comm (x y : Int) : Eq Int (intAdd x y) (intAdd y x) :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intAdd w y) (intAdd y w))
+    (fun p =>
+      Quot.ind (Pair Nat Nat) intRel
+        (fun v => Eq Int (intAdd (intOfP p) v) (intAdd v (intOfP p)))
+        (fun q => intAdd_comm_mk p q)
+        y)
+    x
+
+theorem intAdd_assoc (x y z : Int) :
+    Eq Int (intAdd (intAdd x y) z) (intAdd x (intAdd y z)) :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intAdd (intAdd w y) z) (intAdd w (intAdd y z)))
+    (fun p =>
+      Quot.ind (Pair Nat Nat) intRel
+        (fun v =>
+          Eq Int (intAdd (intAdd (intOfP p) v) z)
+                 (intAdd (intOfP p) (intAdd v z)))
+        (fun q =>
+          Quot.ind (Pair Nat Nat) intRel
+            (fun u =>
+              Eq Int (intAdd (intAdd (intOfP p) (intOfP q)) u)
+                     (intAdd (intOfP p) (intAdd (intOfP q) u)))
+            (fun r => intAdd_assoc_mk p q r)
+            z)
+        y)
+    x
+
+theorem intAdd_zero (x : Int) : Eq Int (intAdd x (intOf 0 0)) x :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intAdd w (intOf 0 0)) w)
+    intAdd_zero_mk
+    x
+
+theorem zero_intAdd (x : Int) : Eq Int (intAdd (intOf 0 0) x) x :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intAdd (intOf 0 0) w) w)
+    zero_intAdd_mk
+    x
+
+theorem intNeg_intNeg (x : Int) : Eq Int (intNeg (intNeg x)) x :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intNeg (intNeg w)) w)
+    intNeg_intNeg_mk
+    x
+
+theorem intNeg_intAdd (x y : Int) :
+    Eq Int (intNeg (intAdd x y)) (intAdd (intNeg x) (intNeg y)) :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intNeg (intAdd w y)) (intAdd (intNeg w) (intNeg y)))
+    (fun p =>
+      Quot.ind (Pair Nat Nat) intRel
+        (fun v =>
+          Eq Int (intNeg (intAdd (intOfP p) v))
+                 (intAdd (intNeg (intOfP p)) (intNeg v)))
+        (fun q => intNeg_intAdd_mk p q)
+        y)
+    x
+
+theorem intAdd_right_neg (x : Int) : Eq Int (intAdd x (intNeg x)) (intOf 0 0) :=
+  Quot.ind (Pair Nat Nat) intRel
+    (fun w => Eq Int (intAdd w (intNeg w)) (intOf 0 0))
+    intAdd_right_neg_mk
+    x
+
+theorem intNeg_zero : Eq Int (intNeg (intOf 0 0)) (intOf 0 0) := rfl
+
+#eval intAdd (intOf 2 3) (intNeg (intOf 2 3))
+#eval intAdd (intAdd (intOf 1 2) (intOf 3 5)) (intOf 4 7)
