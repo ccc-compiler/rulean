@@ -909,3 +909,44 @@ fn opaque_cannot_capture_section_variables() {
     )
     .is_err());
 }
+
+#[test]
+fn definitions_can_recurse_structurally() {
+    let out = rulean::run_source(
+        "def len {α : Type} (l : List α) : Nat :=\n\
+           match l with\n\
+           | nil => 0\n\
+           | cons a t => Nat.succ (len t)\n\
+         def map {α β : Type} (f : α → β) (l : List α) : List β :=\n\
+           match l with\n\
+           | nil => List.nil β\n\
+           | cons a t => List.cons β (f a) (map f t)\n\
+         #eval len (List.cons Nat 1 (List.cons Nat 2 (List.nil Nat)))\n",
+    )
+    .unwrap();
+    assert_eq!(out, vec!["2"]);
+}
+
+#[test]
+fn a_recursive_call_must_be_structurally_smaller() {
+    assert!(rulean::run_source(
+        "def bad (l : List Nat) : Nat :=\n\
+           match l with\n\
+           | nil => 0\n\
+           | cons a t => bad l\n",
+    )
+    .is_err());
+    // A recursive call that changes another argument has no matching
+    // induction hypothesis, so it is rejected as well.
+    assert!(rulean::run_source(
+        "def bad (f : Nat → Nat) (init : Nat) (l : List Nat) : Nat :=\n\
+           match l with\n\
+           | nil => init\n\
+           | cons a t => bad f (f init a) t\n",
+    )
+    .is_err());
+    // A recursive call outside of a `match` has no induction hypothesis.
+    assert!(rulean::run_source("def bad (l : List Nat) : Nat := bad l\n").is_err());
+    // A recursive definition needs its type.
+    assert!(rulean::run_source("def bad (l : List Nat) := bad l\n").is_err());
+}

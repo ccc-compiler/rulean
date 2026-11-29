@@ -7,7 +7,9 @@ syntax:
 
 - dependent function types (`(x : A) → B`, `∀ x : A, B`, `A → B`)
 - universes `Prop`, `Type`, `Type n`
-- `def`, `theorem`, `example`, `axiom`, `opaque` (a value computed once)
+- `def`, `theorem`, `example`, `axiom`, `opaque` (a value computed once);
+  `def` may recurse, with the recursive calls checked to be structurally
+  smaller and compiled to the recursor
 - lambdas, application, local `let`
 - `Nat` literals and arithmetic (`+ - * / ^`, `Nat.succ`, `Nat.beq`)
 - equality `a = b` with `rfl`, symmetry (`Eq.symm`), transitivity
@@ -137,8 +139,9 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   does not typecheck)
 - no universe polymorphism (`Prop` / `Type` / `Type n` only), no proof
   irrelevance, no function extensionality
-- no recursive definitions (recursion is rejected because the name is not in
-  scope during its own elaboration)
+- recursive definitions are structural: the recursive call must be on a
+  smaller argument and must use the function's own arguments (an accumulator
+  that changes is rejected); a general fixpoint is not supported
 - `let` uses the `let x := e; body` form (semicolon, not layout)
 
 ## Examples
@@ -157,6 +160,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   zero, double negation, `x + (-x) = 0`)
 - `examples/typeclass.lean` — a class as a structure, an `instance`, and
   generic theorems whose class arguments are synthesised
+- `examples/listlib.lean` — the List library written with structural
+  recursion (`len`, `append`, `map`, `rev`, `sum`) and its first lemmas
 - `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
   friends)
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and

@@ -166,10 +166,13 @@ mathlib 級系統，需要依序補上什麼。
 
 ### 通往 mathlib 的里程碑
 
-6. **v23：遞迴定義**——`def` 允許結構遞迴（對 `inductive` 型別與內建 `Nat`
-   做終止性檢查），加上 `mutual` 區塊與 `partial`/`unsafe` 逃生門。
-   驗收：`examples/listlib.lean`（`List.map`/`foldl`/`length` 與其引理）
-   與 `examples/natlib.lean` 改用真正的遞迴定義。
+6. ~~**v23：遞迴定義**~~ ✅ 部分完成——`def` 可遞迴呼叫自己：遞迴呼叫必須在
+   結構上更小的引數上，且其他引數必須是函式自己的參數（否則歸納假設不對應），
+   然後編譯成該歸納型別的 recursor，因此定義既能檢查也能計算。
+   驗收：`examples/listlib.lean`（`len`/`append`/`map`/`rev`/`sum` 與引理）✓。
+   尚未完成：`mutual` 區塊、真正的 fixpoint（累加器式遞迴，如 `foldl`）、
+   內建 `Nat` 上的遞迴（`Nat` 目前沒有建構子，只能用 `Nat.recType`）、
+   每個建構子多個遞迴欄位（recursor 只有一個歸納假設）。
 7. **v24：模式匹配擴充**——巢狀樣式、多重選擇（`| p | q`）、`if`/guard、
    `Option`/`List` 樣式、字面值樣式；`Decidable` 與 `if` 的編譯。
    驗收：同一個 `examples/listlib.lean` 用 idiomatic 樣式重寫。

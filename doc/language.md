@@ -187,7 +187,30 @@ end Group
 `use_one_mul` 的實際型別是 `(G) (mul) (one) (inv) (one_mul) → (a : G) → …`，
 因此離開區段後仍可安全使用。
 
-## 5. `inductive`
+## 5. 遞迴定義
+
+`def` 可以遞迴呼叫自己：呼叫必須在**結構上更小**的引數上，elaborator 會把它
+編譯成該歸納型別的 recursor（因此定義既通過型別檢查也能計算）。
+
+```lean
+def len {α : Type} (l : List α) : Nat :=
+  match l with
+  | nil => 0
+  | cons a t => Nat.succ (len t)
+
+#eval len (List.cons Nat 1 (List.cons Nat 2 (List.nil Nat)))
+```
+
+注意事項：
+
+* 遞迴定義**必須**有型別標註（placeholder 的型別要靠它）。
+* 遞迴呼叫必須在 `match` 的分支裡，且分支的建構子必須是遞迴的（才有歸納假設）。
+* 遞迴呼叫的其他引數必須是函式自己的參數：歸納假設只代表「同一個函式作用在
+  更小的引數上」，所以像 `foldl f (f init a) t` 這種改變了別的引數的遞迴
+  會被拒絕（要支援它需要真正的 fixpoint／終止性檢查）。
+* 目前每個建構子只能有一個遞迴欄位（引擎的 recursor 只有一個歸納假設）。
+
+## 6. `inductive`
 
 `inductive` 宣告歸納型別，並自動產生**可定義化計算的 recursor**：
 
@@ -276,7 +299,7 @@ def size (α : Type) (s : Stack α) : Nat :=
 
 （`ih` 就是歸納假設，`motive s`。）
 
-## 6. `structure`
+## 7. `structure`
 
 `structure` 是「單建構子的歸納型別」，因此投影是**定義**（可由 `rfl` 檢查），
 欄位也可以依賴先前的欄位：
@@ -380,7 +403,7 @@ theorem pred_or (n : Nat2) :
 內建的 `Nat` 也可以歸納（`Nat.rec` 由 kernel 在字面值上歸約），
 `examples/natlib.lean` 以此證出 `add_zero`、`add_succ`、`add_comm`：
 
-## 7. `match`（模式匹配）
+## 8. `match`（模式匹配）
 
 `match` 會被編譯成該歸納型別的 recursor（motive 為常數 motive `fun _ => T`），
 所以每個分支都必須產生同樣的型別 `T`，而且必須涵蓋所有建構子。若建構子有
@@ -401,7 +424,7 @@ def head (α : Type) (l : List α) : Option α :=
 `match` 的結果是**可定義化計算**的： scrutinee 是建構子時，整個匹配會歸約成
 對應分支的值。
 
-## 8. 隱含參數與洞
+## 9. 隱含參數與洞
 
 宣告可以用 `{…}` 宣告**隱含參數**；使用時會自動插入 metavariable，並由
 unification（實際引數的型別或整個項的預期型別）求解：
@@ -438,7 +461,7 @@ def bad : Nat := _
 -- expect-error: 無法推導這個洞
 ```
 
-## 9. Typeclass 與 instance
+## 10. Typeclass 與 instance
 
 **class 就是一個 `structure`**；`instance` 宣告把一個常數登記成該 class 的
 instance：
@@ -484,7 +507,7 @@ example : Eq Nat fortyTwo 42 := rfl
 #eval fortyTwo
 ```
 
-## 10. Prelude
+## 11. Prelude
 
 每個檔案在解析前會先載入 `src/prelude.lean`，其中用 Church 編碼定義了：
 
@@ -518,7 +541,7 @@ example : Exists Nat (fun n => n = 0) :=
 example (p : Prop) (h : Not (Not p)) : p := byContradiction p h
 ```
 
-## 11. 內建型別與運算
+## 12. 內建型別與運算
 
 | 名稱 | 說明 |
 | --- | --- |
@@ -540,7 +563,7 @@ example (p : Prop) (h : Not (Not p)) : p := byContradiction p h
 #eval Nat.beq 3 3
 ```
 
-## 12. 限制
+## 13. 限制
 
 - `Nat` 與 `Bool` 是內建的常數；`Nat` 的 recursor（`Nat.rec` / `Nat.recType`）
   在 prelude 中宣告，其餘歸納型別可用 `inductive` 宣告。

@@ -28,6 +28,33 @@ struct RewriteInfo {
 /// How many instances of a class are tried before giving up.
 const MAX_INSTANCE_ATTEMPTS: usize = 8;
 
+/// A recursive definition in progress: the placeholder that stands for the
+/// function itself while its body is elaborated, and its parameters.
+#[derive(Clone)]
+struct RecursiveDef {
+    /// The context index of the placeholder.
+    var_index: usize,
+    /// The context indices of the declared parameters.
+    params: Vec<usize>,
+}
+
+/// What the `match` compiler needs to replace a recursive call by the
+/// induction hypothesis.
+struct RecInfo {
+    /// The distance from the innermost binder to the placeholder.
+    placeholder: u32,
+    /// The distance to the induction hypothesis.
+    ih: u32,
+    /// The distance to the structurally smaller argument.
+    smaller: u32,
+    /// The position of the structural argument among the parameters.
+    position: usize,
+    /// How many arguments the function takes.
+    arity: usize,
+    /// The distance to each parameter.
+    params: Vec<u32>,
+}
+
 pub struct Elab<'g> {
     pub g: &'g Global,
     pub ctx: Vec<Binding>,
@@ -36,6 +63,8 @@ pub struct Elab<'g> {
     /// The universe of the type currently being checked, when known.  It is
     /// used to pick the right recursor when compiling a `match`.
     pub universe: Option<Level>,
+    /// The recursive definition being elaborated, if any.
+    recursive: Option<RecursiveDef>,
     /// For each class, the instance to try next.  The search starts at this
     /// index, so that a failed elaboration can be retried with the next
     /// instance of the class.
@@ -60,6 +89,7 @@ impl<'g> Elab<'g> {
             ctx: Vec::new(),
             metas: Vec::new(),
             universe: None,
+            recursive: None,
             instance_offsets: std::collections::HashMap::new(),
             last_instance_class: None,
         }
@@ -460,6 +490,65 @@ impl<'g> Elab<'g> {
             }
         }
         Ok(None)
+    }
+
+    /// Replace the recursive calls in a branch of a `match` by the induction
+    /// hypothesis.
+    ///
+    /// The `match` must be on one of the recursive definition's parameters,
+    /// and the call must be on the branch's structurally smaller argument.
+    fn replace_recursive_call(
+        &mut self,
+        body: &RTerm,
+        scrutinee: &RTerm,
+        rec_index: Option<usize>,
+        branch_start: usize,
+        _arm: &MatchArm,
+    ) -> Result<RTerm> {
+        let Some(rec) = self.recursive.clone() else {
+            return Ok(body.clone());
+        };
+        // Does this branch call the function at all?
+        let placeholder = (self.ctx.len() - 1 - rec.var_index) as u32;
+        if !mentions_var(body, 0, placeholder) {
+            return Ok(body.clone());
+        }
+        // The match must be on one of the function's parameters: the
+        // recursive argument has to become structurally smaller.
+        let position = rec.params.iter().position(|p| {
+            let expected = (branch_start - 1 - p) as u32;
+            matches!(&**scrutinee, Term::Var(i) if *i == expected)
+        });
+        let Some(position) = position else {
+            return Err(Error::msg(
+                "a recursive call must be inside a `match` on the recursive argument",
+            ));
+        };
+        // The branch must be of a recursive constructor, so that it has an
+        // induction hypothesis.
+        let Some(rec_index) = rec_index else {
+            return Err(Error::msg(
+                "a recursive call must be in a branch of a recursive constructor",
+            ));
+        };
+        let smaller_index = branch_start + rec_index;
+        // Implicit arguments are metavariables; substitute the ones that are
+        // solved, so that the arguments can be compared with the parameters.
+        let body = &self.subst_metas(self.ctx.len(), body);
+        let params: Vec<u32> = rec
+            .params
+            .iter()
+            .map(|p| (self.ctx.len() - 1 - p) as u32)
+            .collect();
+        let info = RecInfo {
+            placeholder,
+            ih: 0,
+            smaller: (self.ctx.len() - 1 - smaller_index) as u32,
+            position,
+            arity: rec.params.len(),
+            params,
+        };
+        replace_recursive(body, 0, &info)
     }
 
     /// Structural induction on a variable, compiled to the type's recursor.
@@ -979,14 +1068,31 @@ impl<'g> Elab<'g> {
                 self.push(Some("ih".to_string()), expected.clone(), None);
             }
             let body_term = self.check(&arm.body, expected);
-            self.pop_to(inner);
+            // A recursive definition: a call of the function itself is
+            // replaced by the induction hypothesis of this branch.
             let body_term = match body_term {
-                Ok(t) => t,
+                Ok(t) => {
+                    let t = match self.replace_recursive_call(
+                        &t,
+                        &scrutinee_term,
+                        *rec_index,
+                        inner,
+                        arm,
+                    ) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            self.pop_to(start);
+                            return Err(e);
+                        }
+                    };
+                    t
+                }
                 Err(e) => {
                     self.pop_to(start);
                     return Err(e);
                 }
             };
+            self.pop_to(inner);
             let mut branch_term = body_term;
             for _ in 0..arm.binders.len() + usize::from(has_ih) {
                 branch_term = t_lam(branch_term);
@@ -1641,6 +1747,7 @@ fn elab_params(el: &mut Elab<'_>, binders: &[Binder]) -> Result<Vec<(RTerm, bool
 
 pub fn elab_definition(
     g: &Global,
+    name: Option<&str>,
     binders: &[Binder],
     ty: Option<&Expr>,
     body: &Expr,
@@ -1649,12 +1756,58 @@ pub fn elab_definition(
     let doms = elab_params(&mut el, binders)?;
     let n = binders.len();
 
+    // A definition that mentions itself is recursive: its body is elaborated
+    // with a placeholder for the function, and the recursive calls are
+    // replaced by induction hypotheses (see `replace_recursive`).
+    let recursive = match name {
+        Some(name) if mentions_name(body, name) => {
+            if ty.is_none() {
+                return Err(Error::msg(
+                    "a recursive definition needs an explicit type annotation",
+                ));
+            }
+            true
+        }
+        _ => false,
+    };
+
     let (result_term, body_term) = match ty {
         Some(t) => {
             let (tt, tty) = el.infer(t)?;
             sort_level(&tty).ok_or_else(|| Error::msg("type annotation is not a type"))?;
             let tv = el.eval(&tt);
+            // Bind a placeholder for the function itself, so that the
+            // recursive calls can be elaborated and later replaced by
+            // induction hypotheses.
+            let placeholder = if recursive {
+                let fn_term = wrap_pi(doms.clone(), tt.clone());
+                let fn_ty = el.eval(&fn_term);
+                let index = el.ctx.len();
+                el.push(Some(name.unwrap().to_string()), fn_ty, None);
+                let params = (index - n..index).collect();
+                el.recursive = Some(RecursiveDef {
+                    var_index: index,
+                    params,
+                });
+                Some(index)
+            } else {
+                None
+            };
             let bt = el.check(body, &tv)?;
+            let bt = match placeholder {
+                Some(index) => {
+                    el.recursive = None;
+                    if mentions_var(&bt, 0, 0) {
+                        return Err(Error::msg(
+                            "a recursive call must be inside a `match` on the recursive argument",
+                        ));
+                    }
+                    el.pop_to(index);
+                    // The placeholder's binder is not part of the definition.
+                    remove_innermost(&bt, 0)?
+                }
+                None => bt,
+            };
             (tt, bt)
         }
         None => {
@@ -1841,7 +1994,7 @@ pub fn elab_structure(
             vec![(Some("r".to_string()), foo_params.clone())],
             mk_app(mk_var(&g.consts[rec].name.clone()), rec_args),
         );
-        let (tyterm, bodyterm) = elab_definition(g, &all_params, Some(&proj_ty), &proj_def)?;
+        let (tyterm, bodyterm) = elab_definition(g, None, &all_params, Some(&proj_ty), &proj_def)?;
         g.add_def(
             &format!("{}.{}", name, fname),
             tyterm,
@@ -2480,6 +2633,179 @@ fn elab_env(ctx: &[Binding]) -> Env {
         env = env.extend(v);
     }
     env
+}
+
+/// Does the expression mention the given name?  Used to detect a recursive
+/// definition.
+pub fn mentions_name(e: &Expr, name: &str) -> bool {
+    match e {
+        Expr::Var(n) => n == name,
+        Expr::App(f, x) => mentions_name(f, name) || mentions_name(x, name),
+        Expr::Lam(bs, b) => {
+            bs.iter()
+                .any(|bd| bd.ty.as_ref().is_some_and(|t| mentions_name(t, name)))
+                || mentions_name(b, name)
+        }
+        Expr::Pi(bs, b) => {
+            bs.iter()
+                .any(|bd| bd.ty.as_ref().is_some_and(|t| mentions_name(t, name)))
+                || mentions_name(b, name)
+        }
+        Expr::Arrow(a, b) => mentions_name(a, name) || mentions_name(b, name),
+        Expr::Eq(a, b) => mentions_name(a, name) || mentions_name(b, name),
+        Expr::BinOp(_, a, b) => mentions_name(a, name) || mentions_name(b, name),
+        Expr::Let {
+            ty, value, body, ..
+        } => {
+            ty.as_ref().is_some_and(|t| mentions_name(t, name))
+                || mentions_name(value, name)
+                || mentions_name(body, name)
+        }
+        Expr::By(ts) => ts.iter().any(|t| tactic_mentions(t, name)),
+        Expr::Match { scrutinee, arms } => {
+            mentions_name(scrutinee, name) || arms.iter().any(|a| mentions_name(&a.body, name))
+        }
+        _ => false,
+    }
+}
+
+fn tactic_mentions(t: &Tactic, name: &str) -> bool {
+    match t {
+        Tactic::Exact(e) => mentions_name(e, name),
+        Tactic::Apply(e) => mentions_name(e, name),
+        Tactic::Have { ty, body, .. } => mentions_name(ty, name) || mentions_name(body, name),
+        Tactic::Rw(rules) | Tactic::Simp(rules) => {
+            rules.iter().any(|r| mentions_name(&r.expr, name))
+        }
+        Tactic::Calc(steps) => steps.iter().any(|s| {
+            mentions_name(&s.lhs, name)
+                || mentions_name(&s.rhs, name)
+                || mentions_name(&s.proof, name)
+        }),
+        Tactic::Induction { scrutinee, cases } => {
+            mentions_name(scrutinee, name)
+                || cases
+                    .iter()
+                    .any(|c| c.tactics.iter().any(|t| tactic_mentions(t, name)))
+        }
+        _ => false,
+    }
+}
+
+/// Replace the recursive calls of a definition by the induction hypothesis.
+///
+/// The call must be fully applied and its structural argument must be the
+/// branch's smaller argument, so that the recursion is structural.
+fn replace_recursive(t: &RTerm, depth: u32, info: &RecInfo) -> Result<RTerm> {
+    // Collect the application spine.
+    let mut args: Vec<&RTerm> = Vec::new();
+    let mut head = t;
+    while let Term::App(f, x) = &**head {
+        args.push(x);
+        head = f;
+    }
+    args.reverse();
+    if let Term::Var(i) = &**head {
+        if *i as u32 == info.placeholder + depth {
+            if args.len() != info.arity {
+                return Err(Error::msg(
+                    "a recursive call must be applied to all of the function's arguments",
+                ));
+            }
+            let smaller = &args[info.position];
+            match &***smaller {
+                Term::Var(j) if *j as u32 == info.smaller + depth => {}
+                _ => {
+                    return Err(Error::msg(
+                        "a recursive call must be on a structurally smaller argument",
+                    ))
+                }
+            }
+            // The other arguments must be the function's own parameters: the
+            // induction hypothesis only stands for the same function applied
+            // to the smaller argument.
+            for (j, arg) in args.iter().enumerate() {
+                if j == info.position {
+                    continue;
+                }
+                let expected = info.params[j] + depth;
+                match &***arg {
+                    Term::Var(v) if *v as u32 == expected => {}
+                    _ => {
+                        return Err(Error::msg(
+                            "a recursive call must use the function's own arguments",
+                        ))
+                    }
+                }
+            }
+            return Ok(t_var(info.ih + depth));
+        }
+    }
+    match &**t {
+        Term::Pi(a, b, imp) => Ok(Rc::new(Term::Pi(
+            replace_recursive(a, depth, info)?,
+            replace_recursive(b, depth + 1, info)?,
+            *imp,
+        ))),
+        Term::Lam(b) => Ok(t_lam(replace_recursive(b, depth + 1, info)?)),
+        Term::App(f, x) => Ok(t_app(
+            replace_recursive(f, depth, info)?,
+            replace_recursive(x, depth, info)?,
+        )),
+        Term::Let(v, b) => Ok(t_let(
+            replace_recursive(v, depth, info)?,
+            replace_recursive(b, depth + 1, info)?,
+        )),
+        _ => Ok(t.clone()),
+    }
+}
+
+/// Remove the innermost binder of a term, shifting its free variables down
+/// by one.  This drops the placeholder that stood for a recursive function.
+fn remove_innermost(t: &RTerm, depth: u32) -> Result<RTerm> {
+    match &**t {
+        Term::Var(i) => {
+            if *i < depth {
+                Ok(t_var(*i))
+            } else if *i == depth {
+                Err(Error::msg(
+                    "a recursive call must be inside a `match` on the recursive argument",
+                ))
+            } else {
+                Ok(t_var(*i - 1))
+            }
+        }
+        Term::Pi(a, b, imp) => Ok(Rc::new(Term::Pi(
+            remove_innermost(a, depth)?,
+            remove_innermost(b, depth + 1)?,
+            *imp,
+        ))),
+        Term::Lam(b) => Ok(t_lam(remove_innermost(b, depth + 1)?)),
+        Term::App(f, x) => Ok(t_app(
+            remove_innermost(f, depth)?,
+            remove_innermost(x, depth)?,
+        )),
+        Term::Let(v, b) => Ok(t_let(
+            remove_innermost(v, depth)?,
+            remove_innermost(b, depth + 1)?,
+        )),
+        _ => Ok(t.clone()),
+    }
+}
+
+/// Does the term refer to the variable at the given distance from the
+/// innermost binder?
+fn mentions_var(t: &RTerm, depth: u32, distance: u32) -> bool {
+    match &**t {
+        Term::Var(i) => *i as u32 == distance + depth,
+        Term::Pi(a, b, _) => {
+            mentions_var(a, depth, distance) || mentions_var(b, depth + 1, distance)
+        }
+        Term::Lam(b) => mentions_var(b, depth + 1, distance),
+        Term::App(f, x) => mentions_var(f, depth, distance) || mentions_var(x, depth, distance),
+        Term::Let(v, b) => mentions_var(v, depth, distance) || mentions_var(b, depth + 1, distance),
+        _ => false,
+    }
 }
 
 // ---------------------------------------------------------------------------

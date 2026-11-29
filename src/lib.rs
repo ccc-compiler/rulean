@@ -119,7 +119,8 @@ impl Driver {
                 let auto = self.active_names()?;
                 let mut all = vars;
                 all.extend_from_slice(binders);
-                let (tyterm, bodyterm) = elab_definition(&self.g, &all, ty.as_ref(), body)?;
+                let (tyterm, bodyterm) =
+                    elab_definition(&self.g, Some(name), &all, ty.as_ref(), body)?;
                 self.g.add_def(name, tyterm, bodyterm, auto)?;
                 Ok(None)
             }
@@ -180,7 +181,7 @@ impl Driver {
                         "`opaque` cannot be declared inside a section with variables",
                     ));
                 }
-                let (tyterm, bodyterm) = elab_definition(&self.g, &[], Some(ty), body)?;
+                let (tyterm, bodyterm) = elab_definition(&self.g, None, &[], Some(ty), body)?;
                 // The value is computed once, here, and never unfolded again.
                 let value = {
                     let el = Elab::new(&self.g);
@@ -193,7 +194,7 @@ impl Driver {
                 let vars = self.active_vars();
                 let auto = self.active_names()?;
                 let all = vars;
-                let (tyterm, bodyterm) = elab_definition(&self.g, &all, Some(ty), body)?;
+                let (tyterm, bodyterm) = elab_definition(&self.g, None, &all, Some(ty), body)?;
                 // The class is the head of the instance's type.
                 let class = {
                     let mut el = Elab::new(&self.g);
