@@ -19,7 +19,8 @@ syntax:
   `rw [h1, h2]`,
   `symm`, `apply`, `have`, `simp` (with ordered rewriting, so permutative
   rules such as commutativity terminate and AC rearrangements close
-  automatically), `ring` for Nat semiring polynomial identities, `calc` chains, and
+  automatically), `ring` for Nat semiring polynomial identities, `norm_num`
+  for closed Nat arithmetic, `calc` chains, and
   `induction`/`cases` compiled to recursors (including the builtin
   `Nat`)
 - `section` / `variable` blocks: declarations inside a section automatically
@@ -167,6 +168,7 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
 - `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
   friends)
 - `examples/nat_ring.lean` — `ring` proofs for Nat polynomial identities
+- `examples/norm_num.lean` — closed Nat arithmetic proofs with `norm_num`
 - `examples/orderlib.lean` — `Nat.lt` / `Nat.le` as existential relations,
   their basic order laws, and the finite type `Fin`
 - `examples/corelib.lean` — products, dependent pairs, subtypes, function

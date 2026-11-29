@@ -69,6 +69,8 @@ pub enum Tactic {
     Simp(Vec<RwRule>),
     /// Normalize a Nat polynomial equality using the prelude's semiring laws.
     Ring,
+    /// Close equalities whose Nat arithmetic computes to the same numeral.
+    NormNum,
     Symm,
 }
 

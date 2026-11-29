@@ -738,6 +738,18 @@ fn ring_tactic_normalizes_nat_polynomials() {
 }
 
 #[test]
+fn norm_num_closes_computable_nat_equalities() {
+    rulean::run_source(
+        "example : 73 + 24 = 97 := by norm_num\n\
+         example : 12 * 13 = 156 := by norm_num\n\
+         example : 2 ^ 10 = 1024 := by norm_num\n",
+    )
+    .unwrap();
+    assert!(rulean::run_source("example : 12 * 13 = 157 := by norm_num\n").is_err());
+    assert!(rulean::run_source("example (n : Nat) : n + 0 = n := by norm_num\n").is_err());
+}
+
+#[test]
 fn calc_chains_equations_with_trans() {
     rulean::run_source(
         "axiom f : Nat → Nat\n\

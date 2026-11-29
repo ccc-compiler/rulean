@@ -803,6 +803,10 @@ impl Parser {
                 self.bump();
                 Ok(Tactic::Ring)
             }
+            Tok::Ident(s) if s == "norm_num" => {
+                self.bump();
+                Ok(Tactic::NormNum)
+            }
             Tok::Ident(s) if s == "rw" => {
                 self.bump();
                 self.expect(Tok::LBracket, "expected `[` after `rw`")?;

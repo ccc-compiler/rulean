@@ -1603,6 +1603,15 @@ impl<'g> Elab<'g> {
                 .collect::<Vec<_>>();
                 self.tac_simp(&rules, expected)
             }
+            Tactic::NormNum => {
+                if !rest.is_empty() {
+                    return Err(Error::msg(
+                        "`norm_num` closes the goal; remove trailing tactics",
+                    ));
+                }
+                self.elab_rfl(expected)
+                    .map_err(|err| Error::msg(format!("norm_num failed: {}", err.msg)))
+            }
             Tactic::Calc(steps) => {
                 if !rest.is_empty() {
                     return Err(Error::msg(
