@@ -124,14 +124,78 @@ theorem Nat.add_left_comm {a b c : Nat} :
   | zero => simp [Nat.zero_add]
   | succ k ih => simp [Nat.succ_add, ih, Nat.add_succ]
 
--- Successor arithmetic and the basic no-confusion facts for Nat.  These are
--- derived, not assumed: `Nat.succ_ne_zero` uses the recursor into Prop to
--- build a predicate that is False at 0 and True at every successor.
-theorem Nat.add_one (n : Nat) : Eq Nat (Nat.add n 1) (Nat.succ n) := by
+theorem Nat.add_one {n : Nat} : Eq Nat (Nat.add n 1) (Nat.succ n) := by
   induction n with
   | zero => rfl
   | succ k ih => simp [Nat.succ_add, ih]
 
+-- The laws of multiplication, derived the same way.  `Nat.mul_comm` and
+-- `Nat.mul_assoc` are what a polynomial normaliser needs; the distributive
+-- laws are what `ring` uses to expand products of sums.
+theorem Nat.mul_zero {n : Nat} : Eq Nat (Nat.mul n 0) 0 := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [Nat.succ_mul, ih, Nat.add_zero]
+
+theorem Nat.mul_succ {n m : Nat} :
+    Eq Nat (Nat.mul n (Nat.succ m)) (Nat.add (Nat.mul n m) n) := by
+  induction n with
+  | zero => simp [Nat.zero_mul]
+  | succ k ih =>
+    simp [Nat.succ_mul, ih, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm,
+      Nat.add_succ, Nat.add_one]
+
+theorem Nat.mul_one {n : Nat} : Eq Nat (Nat.mul n 1) n := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [Nat.succ_mul, ih, Nat.add_one]
+
+theorem Nat.mul_comm {n m : Nat} : Eq Nat (Nat.mul n m) (Nat.mul m n) := by
+  induction n with
+  | zero => simp [Nat.zero_mul, Nat.mul_zero]
+  | succ k ih => simp [Nat.succ_mul, Nat.mul_succ, ih]
+
+theorem Nat.one_mul {n : Nat} : Eq Nat (Nat.mul 1 n) n := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [Nat.mul_succ, ih, Nat.add_one]
+
+theorem Nat.left_distrib {a b c : Nat} :
+    Eq Nat (Nat.mul a (Nat.add b c)) (Nat.add (Nat.mul a b) (Nat.mul a c)) := by
+  induction a with
+  | zero => simp [Nat.zero_mul, Nat.zero_add]
+  | succ k ih =>
+    simp [Nat.succ_mul, ih, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm,
+      Nat.add_one]
+
+theorem Nat.right_distrib {a b c : Nat} :
+    Eq Nat (Nat.mul (Nat.add a b) c) (Nat.add (Nat.mul a c) (Nat.mul b c)) := by
+  simp [Nat.mul_comm, Nat.left_distrib, Nat.add_comm]
+
+theorem Nat.mul_assoc {a b c : Nat} :
+    Eq Nat (Nat.mul (Nat.mul a b) c) (Nat.mul a (Nat.mul b c)) := by
+  induction c with
+  | zero => simp [Nat.mul_zero]
+  | succ k ih => simp [Nat.mul_succ, ih, Nat.left_distrib, Nat.mul_zero]
+
+theorem Nat.mul_left_comm {a b c : Nat} :
+    Eq Nat (Nat.mul a (Nat.mul b c)) (Nat.mul b (Nat.mul a c)) :=
+  Eq.trans Nat
+    (Nat.mul a (Nat.mul b c))
+    (Nat.mul (Nat.mul a b) c)
+    (Nat.mul b (Nat.mul a c))
+    (Eq.symm Nat (Nat.mul (Nat.mul a b) c) (Nat.mul a (Nat.mul b c)) Nat.mul_assoc)
+    (Eq.trans Nat
+      (Nat.mul (Nat.mul a b) c)
+      (Nat.mul (Nat.mul b a) c)
+      (Nat.mul b (Nat.mul a c))
+      (congrArg Nat Nat (fun x => Nat.mul x c)
+        (Nat.mul a b) (Nat.mul b a) Nat.mul_comm)
+      Nat.mul_assoc)
+
+-- Successor arithmetic and the basic no-confusion facts for Nat.  These are
+-- derived, not assumed: `Nat.succ_ne_zero` uses the recursor into Prop to
+-- build a predicate that is False at 0 and True at every successor.
 theorem Nat.succ_ne_zero (n : Nat) : Not (Eq Nat (Nat.succ n) 0) :=
   fun h => Eq.rec Nat
     (fun m => Nat.recType (fun _ => Prop) False (fun _ _ => True) m)
@@ -143,6 +207,34 @@ def Nat.pred (n : Nat) : Nat :=
 theorem Nat.succ_inj (n m : Nat) (h : Eq Nat (Nat.succ n) (Nat.succ m)) :
     Eq Nat n m :=
   congrArg Nat Nat Nat.pred (Nat.succ n) (Nat.succ m) h
+
+theorem Nat.add_left_cancel (a : Nat) : (b c : Nat) →
+    Eq Nat (Nat.add a b) (Nat.add a c) → Eq Nat b c := by
+  induction a with
+  | zero => intro b; intro c; intro h; exact Eq.trans Nat b (Nat.add 0 b) c
+    (Eq.symm Nat (Nat.add 0 b) b Nat.zero_add)
+    (Eq.trans Nat (Nat.add 0 b) (Nat.add 0 c) c h Nat.zero_add)
+  | succ k ih => intro b; intro c; intro h; exact ih b c
+    (Nat.succ_inj (Nat.add k b) (Nat.add k c)
+      (by calc {
+        Nat.succ (Nat.add k b) = Nat.add (Nat.succ k) b :=
+          Eq.symm Nat (Nat.add (Nat.succ k) b) (Nat.succ (Nat.add k b)) Nat.succ_add,
+        Nat.add (Nat.succ k) b = Nat.add (Nat.succ k) c := h,
+        Nat.add (Nat.succ k) c = Nat.succ (Nat.add k c) := Nat.succ_add
+      }))
+
+theorem Nat.add_eq_zero (a : Nat) : (b : Nat) →
+    Eq Nat (Nat.add a b) 0 → And (Eq Nat a 0) (Eq Nat b 0) := by
+  induction a with
+  | zero => intro b; intro h; exact And.intro (Eq Nat 0 0) (Eq Nat b 0)
+    (Eq.refl Nat 0) (Eq.trans Nat b (Nat.add 0 b) 0
+      (Eq.symm Nat (Nat.add 0 b) b Nat.zero_add) h)
+  | succ k ih => intro b; intro h; exact False.elim
+    (And (Eq Nat (Nat.succ k) 0) (Eq Nat b 0))
+    (Nat.succ_ne_zero (Nat.add k b)
+      (Eq.trans Nat (Nat.succ (Nat.add k b)) (Nat.add (Nat.succ k) b) 0
+        (Eq.symm Nat (Nat.add (Nat.succ k) b) (Nat.succ (Nat.add k b))
+          Nat.succ_add) h))
 
 theorem Nat.add_succ_ne_self (a k : Nat) :
     Not (Eq Nat (Nat.add a (Nat.succ k)) a) := by

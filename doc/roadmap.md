@@ -199,11 +199,13 @@ mathlib 級系統，需要依序補上什麼。
 9b. **v26b：決策程序型 tactic**——`omega`（Presburger 線性整數算術）、
     `ring`（多項式正規化）、`norm_num`、`field_simp`、`linarith` 的核心。
     驗收：`examples/algebralib.lean`。
-10. **v27：順序與格**——`Preorder`/`PartialOrder`/`LinearOrder`/`Lattice`/
-    `CompleteLattice`（以 typeclass 宣告）與其基本定理；`Real` 改為
-    公理化的完备有序域（明確標示為假設）。
-    驗收：`examples/orderlib.lean` 升級為 typeclass 形式（目前已有 Nat 序的
-    存在量詞版本與 `Fin`）。
+10. **v27：順序與格**——🟡 基礎子目標已完成：`Preorder` / `PartialOrder`
+    以 typeclass 宣告，`Nat.le` 的反對稱性由算術引理證出，並提供 Nat 的
+    `PartialOrder` instance；任意 preorder 的嚴格序有不可自反性與傳遞性。
+    `Nat.lt` / `Nat.le` 的存在量詞定義、主要推理引理與 `Fin` 也保留在
+    `examples/orderlib.lean`。尚未完成：`LinearOrder` / `Lattice` /
+    `CompleteLattice` 及其基本定理；`Real` 改為公理化的完備有序域（明確
+    標示為假設）。驗收檔案：`examples/orderlib.lean`。
 11. **v28：代數階層**——`Monoid`/`Group`/`Ring`/`Field`/`Module`，
     含 `extends`（superclass）與預設 instance；`Rat`、`Complex`。
     驗收：`examples/algebra.lean`（以 typeclass 取代 `examples/group.lean`

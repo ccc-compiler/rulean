@@ -99,7 +99,7 @@ theorem len_rev {α : Type} (l : List α) :
   | cons a t ih =>
     rw [len_append (rev t) (List.cons α a (List.nil α))];
     rw [ih];
-    rw [Nat.add_one (len t)];
+    rw [Nat.add_one];
     rfl
 
 theorem rev_append {α : Type} (l₁ l₂ : List α) :
