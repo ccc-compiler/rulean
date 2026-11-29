@@ -799,6 +799,10 @@ impl Parser {
                 }
                 Ok(Tactic::Simp(rules))
             }
+            Tok::Ident(s) if s == "ring" => {
+                self.bump();
+                Ok(Tactic::Ring)
+            }
             Tok::Ident(s) if s == "rw" => {
                 self.bump();
                 self.expect(Tok::LBracket, "expected `[` after `rw`")?;

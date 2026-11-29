@@ -196,9 +196,11 @@ mathlib 級系統，需要依序補上什麼。
    尚未完成：`List.foldl`/`filter`（需要真正的 fixpoint／更多遞迴支援）、
    `Decidable` 的具體 instance。
    驗收：`examples/corelib.lean` 與 `examples/listlib.lean` ✓。
-9b. **v26b：決策程序型 tactic**——`omega`（Presburger 線性整數算術）、
-    `ring`（多項式正規化）、`norm_num`、`field_simp`、`linarith` 的核心。
-    驗收：`examples/algebralib.lean`。
+9b. **v26b：決策程序型 tactic**——🟡 `ring` 的第一個可用子集已完成：對
+    `Nat` 使用 prelude 的加法／乘法交換、結合、分配律及單位元，以有序重寫
+    驗證多項式等式；驗收為 `examples/nat_ring.lean`。目前尚未合併係數，亦
+    未涵蓋一般環、`omega`、`norm_num`、`field_simp`、`linarith`；後續應改用
+    明確的多項式正規形，避免把完整決策程序建立在通用 `simp` 上。
 10. **v27：順序與格**——🟡 基礎子目標已完成：`Preorder` / `PartialOrder`
     以 typeclass 宣告，`Nat.le` 的反對稱性由算術引理證出，並提供 Nat 的
     `PartialOrder` instance；任意 preorder 的嚴格序有不可自反性與傳遞性。

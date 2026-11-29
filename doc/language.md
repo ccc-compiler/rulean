@@ -109,6 +109,7 @@ prelude 另有 `Eq.symm`、`Eq.trans`、`Eq.rec`。
 | `induction x with \| ctor b… ih => t …` | 結構歸納：編譯成 recursor，每個建構子一個分支 |
 | `cases x with …` | 同 `induction`（語法別名，分支命名強調意圖） |
 | `simp [h1, h2, …]` | 反覆以規則重寫直到不動點，再用 `rfl` 收尾；對可交換律等 permutative 規則採用有序改寫 |
+| `ring` | 使用 prelude 的交換、結合、分配律與單位元，正規化 `Nat` 多項式等式；目前不合併係數，亦不支援一般環型別 |
 | `calc { a = b := p₁, b = c := p₂ }` | 等式鏈：以 `Eq.trans` 串接各步 |
 
 `rw` 會把目標中**所有**與被重寫項定義相等（conversion）的子項換掉，並用

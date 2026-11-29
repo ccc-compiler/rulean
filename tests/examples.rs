@@ -728,6 +728,16 @@ fn nat_multiplication_is_proved_by_induction() {
 }
 
 #[test]
+fn ring_tactic_normalizes_nat_polynomials() {
+    rulean::run_source(
+        "example (x y z : Nat) : x * (y + z) = x * y + x * z := by ring\n\
+         example (x y z : Nat) : x * (y + z) = z * x + y * x := by ring\n\
+         example (x y z : Nat) : (x + y) * (z + 1) = x * z + x + (y * z + y) := by ring\n",
+    )
+    .unwrap();
+}
+
+#[test]
 fn calc_chains_equations_with_trans() {
     rulean::run_source(
         "axiom f : Nat → Nat\n\

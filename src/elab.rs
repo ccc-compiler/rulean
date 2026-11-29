@@ -1569,6 +1569,40 @@ impl<'g> Elab<'g> {
                 }
                 self.tac_simp(rules, expected)
             }
+            Tactic::Ring => {
+                if !rest.is_empty() {
+                    return Err(Error::msg(
+                        "`ring` closes the goal; remove trailing tactics",
+                    ));
+                }
+                let rules = [
+                    "Nat.add_assoc",
+                    "Nat.add_comm",
+                    "Nat.add_left_comm",
+                    "Nat.zero_add",
+                    "Nat.add_zero",
+                    "Nat.add_succ",
+                    "Nat.succ_add",
+                    "Nat.mul_assoc",
+                    "Nat.mul_comm",
+                    "Nat.mul_left_comm",
+                    "Nat.zero_mul",
+                    "Nat.mul_zero",
+                    "Nat.one_mul",
+                    "Nat.mul_one",
+                    "Nat.mul_succ",
+                    "Nat.succ_mul",
+                    "Nat.left_distrib",
+                    "Nat.right_distrib",
+                ]
+                .into_iter()
+                .map(|name| RwRule {
+                    expr: Expr::Var(name.to_string()),
+                    reverse: false,
+                })
+                .collect::<Vec<_>>();
+                self.tac_simp(&rules, expected)
+            }
             Tactic::Calc(steps) => {
                 if !rest.is_empty() {
                     return Err(Error::msg(
