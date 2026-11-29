@@ -112,6 +112,8 @@ pub enum Expr {
         body: Box<Expr>,
     },
     By(Vec<Tactic>),
+    /// `if c then a else b`, where `c` is a `Bool`.
+    If(Box<Expr>, Box<Expr>, Box<Expr>),
     Match {
         scrutinee: Box<Expr>,
         arms: Vec<MatchArm>,

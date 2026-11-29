@@ -142,6 +142,8 @@ impl Env {
 
 #[derive(Clone, Copy, Debug)]
 pub enum Builtin {
+    /// `Bool.ite : Bool → α → α → α`: the conditional.
+    BoolIte,
     NatAdd,
     NatMul,
     NatSub,
@@ -216,6 +218,7 @@ pub struct Global {
     pub bool_ty: usize,
     pub btrue: usize,
     pub bfalse: usize,
+    pub bool_ite: usize,
     pub eq: usize,
     pub eq_refl: usize,
     pub eq_symm: usize,
@@ -255,6 +258,7 @@ impl Global {
             bool_ty: 0,
             btrue: 0,
             bfalse: 0,
+            bool_ite: 0,
             eq: 0,
             eq_refl: 0,
             eq_symm: 0,
@@ -380,6 +384,19 @@ impl Global {
         g.nat_div = id;
         let id = mk_bin(&mut g, "Nat.pow", Builtin::NatPow);
         g.nat_pow = id;
+
+        // Bool.ite : Bool → α → α → α
+        // Bool → α → α → α
+        let bool_ite_ty = t_pi(
+            t_const(bool_ty),
+            t_pi(t_sort(1), t_pi(t_var(0), t_pi(t_var(1), t_var(2)))),
+        );
+        g.bool_ite = g.add(
+            "Bool.ite",
+            bool_ite_ty,
+            ConstKind::Builtin(Builtin::BoolIte),
+            4,
+        );
 
         let succ_ty = t_pi(nn.clone(), nn.clone());
         let id = g.add("Nat.succ", succ_ty, ConstKind::Builtin(Builtin::NatSucc), 1);
@@ -768,6 +785,14 @@ fn reduce_builtin(g: &Global, id: usize, args: &[Val]) -> Val {
     };
     let stuck = || Rc::new(Value::Neutral(Neutral::Const(id, args.to_vec())));
     match b {
+        Builtin::BoolIte => {
+            // `ite c α a b` is `a` when `c` is true and `b` when it is false.
+            match &*args[0] {
+                Value::Neutral(Neutral::Const(c, _)) if *c == g.btrue => args[2].clone(),
+                Value::Neutral(Neutral::Const(c, _)) if *c == g.bfalse => args[3].clone(),
+                _ => stuck(),
+            }
+        }
         Builtin::NatAdd => match (&*args[0], &*args[1]) {
             (Value::Nat(a), Value::Nat(c)) => Rc::new(Value::Nat(a.wrapping_add(*c))),
             _ => stuck(),

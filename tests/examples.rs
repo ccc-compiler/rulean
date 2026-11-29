@@ -975,3 +975,14 @@ fn match_works_on_the_builtin_nat() {
     .unwrap();
     assert_eq!(out, vec!["3"]);
 }
+
+#[test]
+fn if_expressions_choose_a_branch() {
+    let out = rulean::run_source(
+        "def f (b : Bool) (n : Nat) : Nat := if b then n else Nat.add n 1\n\
+         #eval f Bool.true 3\n\
+         #eval f Bool.false 3\n",
+    )
+    .unwrap();
+    assert_eq!(out, vec!["3", "4"]);
+}

@@ -368,7 +368,24 @@ impl Parser {
         if matches!(self.peek(), Tok::Let) {
             return self.parse_let();
         }
+        if matches!(self.peek(), Tok::If) {
+            return self.parse_if();
+        }
         self.parse_arrow()
+    }
+
+    fn parse_if(&mut self) -> Result<Expr> {
+        self.bump(); // if
+        let cond = self.parse_expr()?;
+        self.expect(Tok::Then, "expected `then` after the condition")?;
+        let then_branch = self.parse_expr()?;
+        self.expect(Tok::Else, "expected `else` after the `then` branch")?;
+        let else_branch = self.parse_expr()?;
+        Ok(Expr::If(
+            Box::new(cond),
+            Box::new(then_branch),
+            Box::new(else_branch),
+        ))
     }
 
     fn parse_let(&mut self) -> Result<Expr> {

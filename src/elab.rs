@@ -306,6 +306,27 @@ impl<'g> Elab<'g> {
                     Err(Error::msg("cannot infer the type of a tactic proof"))
                 }
             }
+            Expr::If(cond, then_branch, else_branch) => {
+                let (ct, cty) = self.infer(cond)?;
+                if !self.conv(
+                    &cty,
+                    &Rc::new(Value::Neutral(Neutral::Const(self.g.bool_ty, Vec::new()))),
+                ) {
+                    return Err(Error::msg(format!(
+                        "the condition of `if` must be a Bool, but it has type {}",
+                        pp_value(self.g, &cty)
+                    )));
+                }
+                let (tt, tty) = self.infer(then_branch)?;
+                let et = self.check(else_branch, &tty)?;
+                // `Bool.ite c α x y`: the result type comes second.
+                let alpha = quote(self.g, self.ctx.len(), &tty);
+                let term = t_app(
+                    t_app(t_app(t_app(t_const(self.g.bool_ite), ct), alpha), tt),
+                    et,
+                );
+                Ok((term, tty))
+            }
             Expr::Match { .. } => Err(Error::msg(
                 "cannot infer the type of a `match`; annotate it",
             )),
@@ -2436,6 +2457,11 @@ fn subst_expr(e: &Expr, map: &std::collections::HashMap<String, Expr>) -> Expr {
             Expr::Arrow(Box::new(subst_expr(a, map)), Box::new(subst_expr(b, map)))
         }
         Expr::Eq(a, b) => Expr::Eq(Box::new(subst_expr(a, map)), Box::new(subst_expr(b, map))),
+        Expr::If(c, t, e) => Expr::If(
+            Box::new(subst_expr(c, map)),
+            Box::new(subst_expr(t, map)),
+            Box::new(subst_expr(e, map)),
+        ),
         Expr::BinOp(op, a, b) => Expr::BinOp(
             *op,
             Box::new(subst_expr(a, map)),
@@ -2697,6 +2723,9 @@ pub fn mentions_name(e: &Expr, name: &str) -> bool {
                 || mentions_name(body, name)
         }
         Expr::By(ts) => ts.iter().any(|t| tactic_mentions(t, name)),
+        Expr::If(c, t, e) => {
+            mentions_name(c, name) || mentions_name(t, name) || mentions_name(e, name)
+        }
         Expr::Match { scrutinee, arms } => {
             mentions_name(scrutinee, name) || arms.iter().any(|a| mentions_name(&a.body, name))
         }

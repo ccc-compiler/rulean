@@ -443,6 +443,14 @@ def g (n : Nat) : Nat :=
   | succ k => Nat.succ (g k)
 ```
 
+條件式 `if c then a else b`（`c` 必須是 `Bool`）由 kernel 的內建
+`Bool.ite` 編譯，因此在 `true` / `false` 上會實際計算：
+
+```lean
+def f (b : Bool) (n : Nat) : Nat := if b then n else Nat.add n 1
+#eval f Bool.true 3
+```
+
 尚未實作：**巢狀樣式**（`| cons (some x) t => …`）與 **guard**
 （`| ctor x if x > 0 => …`）——兩者都需要「樣式不匹配時退到下一個分支」的
 機制（no-confusion / 失敗分支）。
