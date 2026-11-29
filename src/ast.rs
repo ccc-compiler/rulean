@@ -89,10 +89,8 @@ pub struct IndCase {
 
 #[derive(Clone, Debug)]
 pub struct MatchArm {
-    /// Name of the constructor this arm matches.
-    pub ctor: String,
-    /// Names bound to the constructor arguments.
-    pub binders: Vec<String>,
+    /// The constructors this arm matches; several alternatives share a body.
+    pub ctors: Vec<(String, Vec<String>)>,
     pub body: Expr,
 }
 

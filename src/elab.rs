@@ -503,7 +503,6 @@ impl<'g> Elab<'g> {
         scrutinee: &RTerm,
         rec_index: Option<usize>,
         branch_start: usize,
-        _arm: &MatchArm,
     ) -> Result<RTerm> {
         let Some(rec) = self.recursive.clone() else {
             return Ok(body.clone());
@@ -994,6 +993,15 @@ impl<'g> Elab<'g> {
         let (scrutinee_term, ty) = self.infer(scrutinee)?;
         let (ind_id, params) = match &*ty {
             Value::Induct(id, ps) => (*id, ps.clone()),
+            // The builtin Nat is not an inductive type, but its recursor works
+            // the same way; special-case it here.
+            _ if matches!(
+                &*ty,
+                Value::Neutral(Neutral::Const(c, _)) if *c == self.g.nat
+            ) =>
+            {
+                (self.g.nat, Vec::new())
+            }
             _ => {
                 return Err(Error::msg(format!(
                     "`match` needs an inductive type, but the scrutinee has type {}",
@@ -1018,86 +1026,113 @@ impl<'g> Elab<'g> {
 
         // The constructors of the inductive type.
         let type_name = self.g.consts[ind_id].name.clone();
-        let ctors: Vec<(String, usize, usize, Option<usize>)> = match &self.g.consts[ind_id].kind {
-            ConstKind::Inductive(data) => data
-                .ctors
-                .iter()
-                .enumerate()
-                .map(|(i, c)| (format!("{}.{}", type_name, c.name), i, c.arity, c.rec_index))
-                .collect(),
-            _ => return Err(Error::msg("malformed inductive type")),
+        // The builtin Nat is not an inductive type, but its recursor works
+        // the same way; special-case it here.
+        let is_nat =
+            ind_id == self.g.nat && matches!(&self.g.consts[self.g.nat].kind, ConstKind::Axiom);
+        let ctors: Vec<(String, usize, usize, Option<usize>)> = if is_nat {
+            vec![
+                ("zero".to_string(), 0, 0, None),
+                ("succ".to_string(), 1, 1, Some(0)),
+            ]
+        } else {
+            match &self.g.consts[ind_id].kind {
+                ConstKind::Inductive(data) => data
+                    .ctors
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| (format!("{}.{}", type_name, c.name), i, c.arity, c.rec_index))
+                    .collect(),
+                _ => return Err(Error::msg("malformed inductive type")),
+            }
         };
 
         let start = self.ctx.len();
         let mut branches: Vec<Option<RTerm>> = vec![None; ctors.len()];
         for arm in arms {
-            let Some((_, index, arity, rec_index)) = ctors.iter().find(|(n, _, _, _)| {
-                *n == arm.ctor || n.rsplit('.').next() == Some(arm.ctor.as_str())
-            }) else {
-                self.pop_to(start);
-                return Err(Error::msg(format!(
-                    "`match` has no case for constructor `{}`",
-                    arm.ctor
-                )));
-            };
-            if arm.binders.len() != *arity {
-                self.pop_to(start);
-                return Err(Error::msg(format!(
-                    "constructor `{}` expects {} arguments, but the pattern binds {}",
-                    arm.ctor,
-                    arity,
-                    arm.binders.len()
-                )));
-            }
-            // The types of the constructor arguments.
-            let ctor_id = *self
-                .g
-                .names
-                .get(&ctors[*index].0)
-                .ok_or_else(|| Error::msg("malformed constructor"))?;
-            let doms = self.ctor_arg_types(ctor_id, &params)?;
-            // The branch takes the constructor arguments and, for a recursive
-            // constructor, the induction hypothesis (which has the expected
-            // type for a constant motive).
-            let inner = self.ctx.len();
-            for (i, name) in arm.binders.iter().enumerate() {
-                self.push(Some(name.clone()), doms[i].clone(), None);
-            }
-            let has_ih = rec_index.is_some();
-            if has_ih {
-                self.push(Some("ih".to_string()), expected.clone(), None);
-            }
-            let body_term = self.check(&arm.body, expected);
-            // A recursive definition: a call of the function itself is
-            // replaced by the induction hypothesis of this branch.
-            let body_term = match body_term {
-                Ok(t) => {
-                    let t = match self.replace_recursive_call(
-                        &t,
-                        &scrutinee_term,
-                        *rec_index,
-                        inner,
-                        arm,
-                    ) {
-                        Ok(t) => t,
-                        Err(e) => {
-                            self.pop_to(start);
-                            return Err(e);
-                        }
-                    };
-                    t
-                }
-                Err(e) => {
+            for (ctor_name, arm_binders) in &arm.ctors {
+                let Some((_, index, arity, rec_index)) = ctors.iter().find(|(n, _, _, _)| {
+                    n == ctor_name || n.rsplit('.').next() == Some(ctor_name.as_str())
+                }) else {
                     self.pop_to(start);
-                    return Err(e);
+                    return Err(Error::msg(format!(
+                        "`match` has no case for constructor `{}`",
+                        ctor_name
+                    )));
+                };
+                if branches[*index].is_some() {
+                    self.pop_to(start);
+                    return Err(Error::msg(format!(
+                        "`match` has two cases for constructor `{}`",
+                        ctor_name
+                    )));
                 }
-            };
-            self.pop_to(inner);
-            let mut branch_term = body_term;
-            for _ in 0..arm.binders.len() + usize::from(has_ih) {
-                branch_term = t_lam(branch_term);
+                if arm_binders.len() != *arity {
+                    self.pop_to(start);
+                    return Err(Error::msg(format!(
+                        "constructor `{}` expects {} arguments, but the pattern binds {}",
+                        ctor_name,
+                        arity,
+                        arm_binders.len()
+                    )));
+                }
+                // The types of the constructor arguments.
+                let doms = if is_nat {
+                    // The successor's single argument has type Nat itself.
+                    vec![Rc::new(Value::Neutral(Neutral::Const(
+                        self.g.nat,
+                        Vec::new(),
+                    )))]
+                } else {
+                    let ctor_id = *self
+                        .g
+                        .names
+                        .get(&ctors[*index].0)
+                        .ok_or_else(|| Error::msg("malformed constructor"))?;
+                    self.ctor_arg_types(ctor_id, &params)?
+                };
+                // The branch takes the constructor arguments and, for a recursive
+                // constructor, the induction hypothesis (which has the expected
+                // type for a constant motive).
+                let inner = self.ctx.len();
+                for (i, name) in arm_binders.iter().enumerate() {
+                    self.push(Some(name.clone()), doms[i].clone(), None);
+                }
+                let has_ih = rec_index.is_some();
+                if has_ih {
+                    self.push(Some("ih".to_string()), expected.clone(), None);
+                }
+                let body_term = self.check(&arm.body, expected);
+                // A recursive definition: a call of the function itself is
+                // replaced by the induction hypothesis of this branch.
+                let body_term = match body_term {
+                    Ok(t) => {
+                        let t = match self.replace_recursive_call(
+                            &t,
+                            &scrutinee_term,
+                            *rec_index,
+                            inner,
+                        ) {
+                            Ok(t) => t,
+                            Err(e) => {
+                                self.pop_to(start);
+                                return Err(e);
+                            }
+                        };
+                        t
+                    }
+                    Err(e) => {
+                        self.pop_to(start);
+                        return Err(e);
+                    }
+                };
+                self.pop_to(inner);
+                let mut branch_term = body_term;
+                for _ in 0..arm_binders.len() + usize::from(has_ih) {
+                    branch_term = t_lam(branch_term);
+                }
+                branches[*index] = Some(branch_term);
             }
-            branches[*index] = Some(branch_term);
         }
         self.pop_to(start);
         if branches.iter().any(|b| b.is_none()) {

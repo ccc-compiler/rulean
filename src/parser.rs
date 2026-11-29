@@ -610,19 +610,23 @@ impl Parser {
         self.expect(Tok::With, "expected `with` after match scrutinee")?;
         let mut arms = Vec::new();
         while self.eat(&Tok::Bar) {
-            let ctor = self.ident()?;
-            let mut binders = Vec::new();
-            while let Tok::Ident(s) = self.peek().clone() {
-                self.bump();
-                binders.push(s);
+            // An arm may list several constructors: `| A | B x => body`.
+            let mut ctors = Vec::new();
+            loop {
+                let ctor = self.ident()?;
+                let mut binders = Vec::new();
+                while let Tok::Ident(s) = self.peek().clone() {
+                    self.bump();
+                    binders.push(s);
+                }
+                ctors.push((ctor, binders));
+                if !self.eat(&Tok::Bar) {
+                    break;
+                }
             }
             self.expect(Tok::FatArrow, "expected `=>` in match arm")?;
             let body = self.parse_expr()?;
-            arms.push(MatchArm {
-                ctor,
-                binders,
-                body,
-            });
+            arms.push(MatchArm { ctors, body });
         }
         if arms.is_empty() {
             let (l, c) = self.here();

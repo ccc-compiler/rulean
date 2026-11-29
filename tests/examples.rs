@@ -950,3 +950,28 @@ fn a_recursive_call_must_be_structurally_smaller() {
     // A recursive definition needs its type.
     assert!(rulean::run_source("def bad (l : List Nat) := bad l\n").is_err());
 }
+
+#[test]
+fn match_arms_may_list_several_constructors() {
+    let out = rulean::run_source(
+        "def f (l : List Nat) : Nat :=\n\
+           match l with\n\
+           | nil | cons a t => 1\n\
+         #eval f (List.nil Nat)\n",
+    )
+    .unwrap();
+    assert_eq!(out, vec!["1"]);
+}
+
+#[test]
+fn match_works_on_the_builtin_nat() {
+    let out = rulean::run_source(
+        "def g (n : Nat) : Nat :=\n\
+           match n with\n\
+           | zero => 0\n\
+           | succ k => Nat.succ (g k)\n\
+         #eval g 3\n",
+    )
+    .unwrap();
+    assert_eq!(out, vec!["3"]);
+}

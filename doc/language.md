@@ -424,6 +424,28 @@ def head (α : Type) (l : List α) : Option α :=
 `match` 的結果是**可定義化計算**的： scrutinee 是建構子時，整個匹配會歸約成
 對應分支的值。
 
+
+一個 arm 可以列出多個建構子（共用同一個 body）：
+
+```lean
+def f (l : List Nat) : Nat :=
+  match l with
+  | nil | cons a t => 1
+```
+
+內建的 `Nat` 雖然不是歸納型別，但它的 recursor 一樣可用，所以 `match` 也能
+對它進行：
+
+```lean
+def g (n : Nat) : Nat :=
+  match n with
+  | zero => 0
+  | succ k => Nat.succ (g k)
+```
+
+尚未實作：**巢狀樣式**（`| cons (some x) t => …`）與 **guard**
+（`| ctor x if x > 0 => …`）——兩者都需要「樣式不匹配時退到下一個分支」的
+機制（no-confusion / 失敗分支）。
 ## 9. 隱含參數與洞
 
 宣告可以用 `{…}` 宣告**隱含參數**；使用時會自動插入 metavariable，並由
