@@ -986,3 +986,58 @@ fn if_expressions_choose_a_branch() {
     .unwrap();
     assert_eq!(out, vec!["3", "4"]);
 }
+
+#[test]
+fn intro_tactic_introduces_binders() {
+    rulean::run_source("example (p q : Prop) : p → q → p := by intro hp; intro hq; exact hp\n")
+        .unwrap();
+    assert!(
+        rulean::run_source("example (p : Prop) (hp : p) : p := by intro h; exact h\n").is_err()
+    );
+}
+
+#[test]
+fn nat_recursion_computes_under_a_symbolic_successor() {
+    rulean::run_source(
+        "theorem succ_ne_zero (n : Nat) : Not (Eq Nat (Nat.succ n) 0) :=\n\
+           fun h => Eq.rec Nat\n\
+             (fun m => Nat.recType (fun _ => Prop) False (fun _ _ => True) m)\n\
+             (Nat.succ n) 0 (fun p hp => hp) h\n\
+         theorem succ_inj (n m : Nat) (h : Eq Nat (Nat.succ n) (Nat.succ m)) :\n\
+             Eq Nat n m :=\n\
+           congrArg Nat Nat Nat.pred (Nat.succ n) (Nat.succ m) h\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn eval_and_check_zonk_implicit_arguments() {
+    let out = rulean::run_source(
+        "def map {α β : Type} (f : α → β) (l : List α) : List β :=\n\
+           match l with\n\
+           | nil => List.nil β\n\
+           | cons a t => List.cons β (f a) (map f t)\n\
+         #eval map (fun n => Nat.mul n 2)\n\
+           (List.cons Nat 3 (List.cons Nat 4 (List.nil Nat)))\n\
+         #check map (fun n => Nat.mul n 2)\n",
+    )
+    .unwrap();
+    assert_eq!(
+        out,
+        vec![
+            "List.cons Nat 6 List.cons Nat 8 List.nil Nat",
+            "List Nat → List Nat",
+        ]
+    );
+}
+
+#[test]
+fn metavariable_solutions_are_zonked_recursively() {
+    rulean::run_source(
+        "def fid {α : Type} (a : α) : α := a\n\
+         def fcomp {α β γ : Type} (g : β → γ) (f : α → β) (a : α) : γ := g (f a)\n\
+         theorem id_comp {α β : Type} (f : α → β) (a : α) :\n\
+             Eq β (fcomp fid f a) (f a) := rfl\n",
+    )
+    .unwrap();
+}

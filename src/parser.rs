@@ -731,6 +731,17 @@ impl Parser {
                 let e = self.parse_expr()?;
                 Ok(Tactic::Apply(Box::new(e)))
             }
+            Tok::Ident(s) if s == "intro" => {
+                self.bump();
+                let name = match self.peek().clone() {
+                    Tok::Ident(n) => {
+                        self.bump();
+                        n
+                    }
+                    _ => "_".to_string(),
+                };
+                Ok(Tactic::Intro(name))
+            }
             Tok::Ident(s) if s == "symm" => {
                 self.bump();
                 Ok(Tactic::Symm)

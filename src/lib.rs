@@ -220,7 +220,7 @@ impl Driver {
                     let mut el = Elab::new(&self.g);
                     el.push_binders(&vars)?;
                     let (_, ty) = el.infer(e)?;
-                    ty
+                    el.zonk_value(&ty)?
                 };
                 Ok(Some(pp_value(&self.g, &ty)))
             }
@@ -230,6 +230,7 @@ impl Driver {
                     let mut el = Elab::new(&self.g);
                     el.push_binders(&vars)?;
                     let (t, _) = el.infer(e)?;
+                    let t = el.zonk_term(&t)?;
                     el.eval_term(&t)
                 };
                 Ok(Some(pp_value(&self.g, &v)))

@@ -124,6 +124,46 @@ theorem Nat.add_left_comm {a b c : Nat} :
   | zero => simp [Nat.zero_add]
   | succ k ih => simp [Nat.succ_add, ih, Nat.add_succ]
 
+-- Successor arithmetic and the basic no-confusion facts for Nat.  These are
+-- derived, not assumed: `Nat.succ_ne_zero` uses the recursor into Prop to
+-- build a predicate that is False at 0 and True at every successor.
+theorem Nat.add_one (n : Nat) : Eq Nat (Nat.add n 1) (Nat.succ n) := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [Nat.succ_add, ih]
+
+theorem Nat.succ_ne_zero (n : Nat) : Not (Eq Nat (Nat.succ n) 0) :=
+  fun h => Eq.rec Nat
+    (fun m => Nat.recType (fun _ => Prop) False (fun _ _ => True) m)
+    (Nat.succ n) 0 (fun p hp => hp) h
+
+def Nat.pred (n : Nat) : Nat :=
+  Nat.recType (fun _ => Nat) 0 (fun k _ => k) n
+
+theorem Nat.succ_inj (n m : Nat) (h : Eq Nat (Nat.succ n) (Nat.succ m)) :
+    Eq Nat n m :=
+  congrArg Nat Nat Nat.pred (Nat.succ n) (Nat.succ m) h
+
+theorem Nat.add_succ_ne_self (a k : Nat) :
+    Not (Eq Nat (Nat.add a (Nat.succ k)) a) := by
+  induction a with
+  | zero =>
+    intro h;
+    exact Nat.succ_ne_zero k
+      (Eq.trans Nat (Nat.succ k) (Nat.add 0 (Nat.succ k)) 0
+        (Eq.symm Nat (Nat.add 0 (Nat.succ k)) (Nat.succ k) Nat.zero_add) h)
+  | succ b ih =>
+    intro h;
+    exact ih
+      (Nat.succ_inj (Nat.add b (Nat.succ k)) b
+        (Eq.trans Nat
+          (Nat.succ (Nat.add b (Nat.succ k)))
+          (Nat.add (Nat.succ b) (Nat.succ k))
+          (Nat.succ b)
+          (Eq.symm Nat (Nat.add (Nat.succ b) (Nat.succ k))
+            (Nat.succ (Nat.add b (Nat.succ k))) Nat.succ_add)
+          h))
+
 -- A binary function on quotients: the curried double lift.  The inner lift
 -- fixes the first representative and needs the second relation's
 -- well-definedness; the outer lift needs the first relation's.  Both

@@ -15,7 +15,8 @@ syntax:
 - equality `a = b` with `rfl`, symmetry (`Eq.symm`), transitivity
   (`Eq.trans`), and rewriting (`rw`, including reverse `rw [← h]`)
 - implicit arguments (`{x : T}`) solved by unification, and `_` holes
-- a tiny tactic set behind `by`: `rfl`, `exact`, `assumption`, `rw [h1, h2]`,
+- a tiny tactic set behind `by`: `rfl`, `exact`, `assumption`, `intro`,
+  `rw [h1, h2]`,
   `symm`, `apply`, `have`, `simp` (with ordered rewriting, so permutative
   rules such as commutativity terminate and AC rearrangements close
   automatically), `calc` chains, and
@@ -35,7 +36,8 @@ syntax:
   `Quot.lift₂`
 - a built-in prelude (`src/prelude.lean`) with Church-encoded logic: `And`,
   `Or`, `Not`, `Exists`, `Iff`, `True`, `False`, `Ne`, a `classical` axiom,
-  and the derived Nat arithmetic laws (`Nat.add_comm` and friends)
+  the derived Nat arithmetic laws (`Nat.add_comm` and friends), and the
+  derived no-confusion facts (`Nat.succ_ne_zero`, `Nat.succ_inj`)
 - typeclasses: a class is a structure, an `instance` is a registered constant,
   and an implicit argument whose type is a class is an obligation that the
   elaborator discharges by searching the instance table (with backtracking)
@@ -164,6 +166,10 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   recursion (`len`, `append`, `map`, `rev`, `sum`) and its first lemmas
 - `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
   friends)
+- `examples/orderlib.lean` — `Nat.lt` / `Nat.le` as existential relations,
+  their basic order laws, and the finite type `Fin`
+- `examples/corelib.lean` — products, dependent pairs, subtypes, function
+  composition, equivalences, Boolean operations, and `Decidable`
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)
 - `examples/ftc.lean` — the Fundamental Theorem of Calculus

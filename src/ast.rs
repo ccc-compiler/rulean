@@ -46,6 +46,8 @@ pub enum Tactic {
     /// `apply e`: fill the explicit arguments of `e` with holes and check
     /// the result against the goal.
     Apply(Box<Expr>),
+    /// `intro h`: introduce a binder of the goal's function type.
+    Intro(String),
     /// `have h : T := proof`: add a local proof to the context.
     Have {
         name: String,

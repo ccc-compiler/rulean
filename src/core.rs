@@ -712,16 +712,19 @@ fn eval_const(g: &Global, id: usize, args: Vec<Val>) -> Val {
 }
 
 /// `Nat.rec m z s 0` reduces to `z`, and `Nat.rec m z s (k+1)` to
-/// `s k (Nat.rec m z s k)`; a symbolic scrutinee is stuck.
+/// `s k (Nat.rec m z s k)`.  The successor may be a literal or the neutral
+/// application `Nat.succ k` (so recursion computes under a symbolic
+/// successor); any other scrutinee is stuck.
 fn reduce_nat_rec(g: &Global, id: usize, args: &[Val]) -> Val {
     let stuck = || Rc::new(Value::Neutral(Neutral::Const(id, args.to_vec())));
-    let Value::Nat(k) = &*args[3] else {
-        return stuck();
+    let prev = match &*args[3] {
+        Value::Nat(0) => return args[1].clone(),
+        Value::Nat(k) => Rc::new(Value::Nat(k - 1)),
+        Value::Neutral(Neutral::Const(c, sargs)) if *c == g.nat_succ && sargs.len() == 1 => {
+            sargs[0].clone()
+        }
+        _ => return stuck(),
     };
-    if *k == 0 {
-        return args[1].clone();
-    }
-    let prev = Rc::new(Value::Nat(k - 1));
     let mut call: Vec<Val> = args[..3].to_vec();
     call.push(prev.clone());
     let ih = eval_const(g, id, call);

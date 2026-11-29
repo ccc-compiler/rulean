@@ -9,11 +9,11 @@ mathlib 級系統，需要依序補上什麼。
 
 | 缺什麼 | 影響 |
 | --- | --- |
-| `Nat` 的 recursor | `Nat`/`Bool` 是內建常數（字面值會實際計算），因此無法對 Nat 做歸納證明 |
+| `Nat` 的 recursor | ✅ 已完成（`Nat.rec` / `Nat.recType`，且會在符號性後繼 `Nat.succ k` 上歸約）；`Nat` 仍不是真正的歸納型別（沒有建構子常數） |
 | 宇宙多態 | recursor 分成 `Name.rec`（`Prop`）與 `Name.recType`（`Type`）兩個，而不是單一多態的 `Name.rec` |
-| 隱含參數 / 推論變數 | 每個引理都要手寫所有參數；`Pair.fst α β p` 這類呼叫冗長 |
+| 隱含參數 / 推論變數 | ✅ 已完成（見里程碑 2） |
 | typeclass / instance 搜尋 | ✅ 已完成（見里程碑 v21）；但 class 參數必須是隱含參數，且無 instance 優先序 |
-| quotient type | 無法用商建構 `Int`、`Rat`、`Real`（Cauchy 序列取商）、多項式環 |
+| quotient type | ✅ 已完成 kernel 與 `Int`（見里程碑 3）；`Rat`、`Real`（Cauchy 序列取商）、多項式環仍待建 |
 | 宇宙多態 | 只能用固定 `Type` / `Type n` |
 | `Prop` 上的 proof irrelevance、function extensionality、quotient soundness | 只能以公理形式另外宣告 |
 | heterogeneous equality（`HEq`） | 只能處理同型等式 |
@@ -22,9 +22,9 @@ mathlib 級系統，需要依序補上什麼。
 
 | 缺什麼 | 影響 |
 | --- | --- |
-| `apply` / `have` / `calc` / `induction` / `cases` / `simp` | 證明只能靠 `exact`、`rw`、`rfl`、`assumption` 拼出來 |
+| `apply` / `have` / `calc` / `induction` / `cases` / `simp` / `intro` | ✅ 已完成 |
 | `ring` / `linarith` / `field_simp` / `norm_num` | 多項式與不等式正規化要手寫 |
-| `contradiction` / `by_contra` | 反證要手寫 `classical` 與 `Not` |
+| `contradiction` / `by_contra` / `discriminate` | 反證與建構子衝突要手寫 `classical`、`Not` 與 no-confusion 證明 |
 
 ### 語法
 
@@ -115,8 +115,8 @@ mathlib 級系統，需要依序補上什麼。
 
 | 階段 | 里程碑 | 產出 | 為何 mathlib 需要它 |
 | --- | --- | --- | --- |
-| I. 語言地基 | v23–v25 | 遞迴定義、模式匹配、決策程序型 tactic | 任何函式庫都要能定義遞迴函式、寫 pattern match、用自動證明線性/多項式等式 |
-| II. 核心庫 | v26–v27 | `Fin`/`List`/`Order` 等價於 `Std` 的基礎庫 | mathlib 的每一個檔案都建立在這些之上 |
+| I. 語言地基 | v23–v25 | 遞迴定義、模式匹配、`intro`、Nat 序與 `Fin` | 任何函式庫都要能定義遞迴函式、寫 pattern match、做基本的序推理 |
+| II. 核心庫 | v26–v27 | 決策程序型 tactic、`List`/`Order` 等價於 `Std` 的基礎庫 | mathlib 的每一個檔案都建立在這些之上 |
 | III. 數學內容 | v28–v30 | 代數、集合/有限型、分析的移植檔案 | 這就是「驗證 mathlib 的數學內容」本身 |
 | IV. 稽核 | v31 | 公理稽核、term 匯出、獨立檢查器、覆蓋率表 | 讓「正確驗證」可被外部檢查，而不只是自我宣稱 |
 
@@ -176,17 +176,34 @@ mathlib 級系統，需要依序補上什麼。
 7. **v24：模式匹配擴充**——巢狀樣式、多重選擇（`| p | q`）、`if`/guard、
    `Option`/`List` 樣式、字面值樣式；`Decidable` 與 `if` 的編譯。
    驗收：同一個 `examples/listlib.lean` 用 idiomatic 樣式重寫。
-8. **v25：決策程序型 tactic**——`omega`（Presburger 線性整數算術）、
-   `ring`（多項式正規化）、`norm_num`、`field_simp`、`linarith` 的核心。
-   驗收：`examples/algebralib.lean` 中環/群/格的引理大量改用這些 tactic。
-9. **v26：核心庫 I**——`Fin`、`Prod`/`Sigma`/`Subtype`、`Function`、`Equiv`、
-   `Bool`/`Decidable`/`DecidableEq`，以及 `List` 的完整定理集（`append`、
-   `map`、`foldl`、`filter`、`length` 的引理）。
-   驗收：`examples/listlib.lean` 與 `examples/fin.lean`。
+8. ~~**v25：核心庫基礎（Nat 序與 Fin）**~~ ✅ 已完成——`Nat.lt` / `Nat.le`
+   以存在量詞定義，證出 `le_refl`、`le_zero`、`lt_succ`、`le_succ`、
+   `lt_irrefl`、`succ_le_succ`、`succ_lt_succ`、`le_trans`、`lt_trans`、
+   `le_of_lt`、`lt_of_le_of_lt`、`lt_of_lt_of_le`、`le_of_eq`、`not_lt_zero`；
+   `Fin` 與 `Fin.zero` / `Fin.succ` / `Fin.last` / `Fin.ofNat`。
+   同時新增 `intro` tactic，並讓 `Nat.rec` 在符號性後繼 `Nat.succ k` 上歸約，
+   於是 `Nat.succ_ne_zero` / `Nat.succ_inj` 等 no-confusion 事實可由 kernel
+   導出（不需要新公理）。驗收：`examples/orderlib.lean` ✓。
+   原定的決策程序型 tactic（`omega`/`ring`/`norm_num`/`field_simp`/
+   `linarith`）順延，列為 v26 的第一部分。
+9. ~~**v26：核心庫 II**~~ 🟡 部分完成——`examples/corelib.lean` 加入
+   `Prod`/`Sigma`/`Subtype`/`Function`/`Equiv`/`Bool`/`Decidable`/
+   `DecidableEq`；`examples/listlib.lean` 的 `append`/`map`/`rev`/`sum`
+   定理集（`append_nil`、`append_assoc`、`map_append`、`map_id`、`map_map`、
+   `len_rev`、`rev_append`、`rev_rev`、`sum_append`）✓。
+   另修正 `#check` / `#eval` 把已解的隱含參數印成 `?m` 的 bug（zonk 現在會
+   遞迴解析 metavariable 的解）。
+   尚未完成：`List.foldl`/`filter`（需要真正的 fixpoint／更多遞迴支援）、
+   `Decidable` 的具體 instance。
+   驗收：`examples/corelib.lean` 與 `examples/listlib.lean` ✓。
+9b. **v26b：決策程序型 tactic**——`omega`（Presburger 線性整數算術）、
+    `ring`（多項式正規化）、`norm_num`、`field_simp`、`linarith` 的核心。
+    驗收：`examples/algebralib.lean`。
 10. **v27：順序與格**——`Preorder`/`PartialOrder`/`LinearOrder`/`Lattice`/
     `CompleteLattice`（以 typeclass 宣告）與其基本定理；`Real` 改為
     公理化的完备有序域（明確標示為假設）。
-    驗收：`examples/orderlib.lean`。
+    驗收：`examples/orderlib.lean` 升級為 typeclass 形式（目前已有 Nat 序的
+    存在量詞版本與 `Fin`）。
 11. **v28：代數階層**——`Monoid`/`Group`/`Ring`/`Field`/`Module`，
     含 `extends`（superclass）與預設 instance；`Rat`、`Complex`。
     驗收：`examples/algebra.lean`（以 typeclass 取代 `examples/group.lean`

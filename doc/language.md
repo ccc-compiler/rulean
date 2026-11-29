@@ -100,6 +100,7 @@ prelude 另有 `Eq.symm`、`Eq.trans`、`Eq.rec`。
 | `rfl` | 以定義相等關閉目標（目標須為等式） |
 | `exact e` | 以 `e` 關閉目標 |
 | `assumption` | 以上下文中的假設關閉目標 |
+| `intro h` | 把目標的函數型別（`A → B`、`∀ x : A, B`）的參數引入上下文，繼續後續 tactic |
 | `rw [h]` | 以 `h` 重寫目標；`rw [h1, h2]` 依序重寫 |
 | `rw [← h]` | 反向重寫（以 `h` 的右端換成左端） |
 | `symm` | 把目標等式左右互換，再交給後續 tactic |
@@ -130,6 +131,9 @@ example (m : Nat) : m + 0 = m := by apply add_zero_ax
 example (a b : Nat) (h1 : a = b) (h2 : b = a) : a = a := by
   have h3 : a = b := h1;
   exact Eq.trans _ _ _ _ h3 h2
+
+-- intro：把目標的參數引入上下文（名稱可省略）
+example (p q : Prop) : p → q → p := by intro hp; intro hq; exact hp
 ```
 
 `simp [h1, h2, …]` 則反覆套用規則（每輪取第一條命中的）直到沒有進展，再用
@@ -434,7 +438,8 @@ def f (l : List Nat) : Nat :=
 ```
 
 內建的 `Nat` 雖然不是歸納型別，但它的 recursor 一樣可用，所以 `match` 也能
-對它進行：
+對它進行（`Nat.rec` 也會在**符號性的後繼** `Nat.succ k` 上歸約，因此對變數的
+後繼做遞迴／歸納不必先知道具體數值）：
 
 ```lean
 def g (n : Nat) : Nat :=

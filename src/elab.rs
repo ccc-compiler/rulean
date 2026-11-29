@@ -115,6 +115,15 @@ impl<'g> Elab<'g> {
         self.eval(t)
     }
 
+    /// Resolve the solved metavariables inside a value and re-evaluate it, so
+    /// `#check` does not print elaboration holes.
+    pub fn zonk_value(&self, v: &Val) -> Result<Val> {
+        let d = self.ctx.len();
+        let t = quote(self.g, d, v);
+        let t = self.zonk(d, &t)?;
+        Ok(self.eval(&t))
+    }
+
     fn push(&mut self, name: Option<String>, ty: Val, value: Option<Val>) {
         let name = name.unwrap_or_else(|| format!("#{}", self.ctx.len()));
         self.ctx.push(Binding { name, ty, value });
@@ -154,6 +163,12 @@ impl<'g> Elab<'g> {
         (t_meta(id), Rc::new(Value::Meta(id)))
     }
 
+    /// Instantiate every solved metavariable in a top-level term (used by
+    /// `#check` / `#eval`, which must not leak elaboration metavariables).
+    pub fn zonk_term(&self, t: &RTerm) -> Result<RTerm> {
+        self.zonk(0, t)
+    }
+
     /// Instantiate every solved metavariable in `t`.  Unsolved metavariables
     /// are an error: the term is about to be stored in the environment.
     fn zonk(&self, depth: usize, t: &RTerm) -> Result<RTerm> {
@@ -179,11 +194,14 @@ impl<'g> Elab<'g> {
                         // binders we are under.
                         let home = entry.ctx_len as u32;
                         let quoted = quote(self.g, entry.ctx_len, v);
-                        let depth = depth as u32;
-                        if depth < home {
+                        let d = depth as u32;
+                        if d < home {
                             return Err(Error::msg("ill-scoped metavariable solution"));
                         }
-                        Ok(lift(&quoted, depth - home, 0))
+                        let lifted = lift(&quoted, d - home, 0);
+                        // The solution may itself mention other
+                        // metavariables, so keep zonking.
+                        self.zonk(depth, &lifted)
                     }
                     None => Err(Error::msg(format!(
                         "cannot infer implicit argument ?m{}",
@@ -1498,6 +1516,24 @@ impl<'g> Elab<'g> {
                     term = Expr::App(Box::new(term), Box::new(Expr::Hole));
                 }
                 self.check(&term, expected)
+            }
+            Tactic::Intro(name) => {
+                let (dom, clo) = match &**expected {
+                    Value::Pi(d, c, _) => (d.clone(), c.clone()),
+                    _ => {
+                        return Err(Error::msg(format!(
+                            "intro failed: goal is not a function type, but {}",
+                            pp_value(self.g, expected)
+                        )))
+                    }
+                };
+                let start = self.ctx.len();
+                self.push(Some(name.clone()), dom, None);
+                let fresh = Rc::new(Value::Neutral(Neutral::Var(start)));
+                let exp = apply_closure(self.g, &clo, fresh);
+                let body = self.check_tactics(rest, &exp);
+                self.pop_to(start);
+                Ok(t_lam(body?))
             }
             Tactic::Have { name, ty, body } => {
                 // Elaborate the annotation and the proof, add the binding to

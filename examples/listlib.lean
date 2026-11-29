@@ -60,3 +60,72 @@ theorem len_map {α β : Type} (f : α → β) (l : List α) :
   | cons a t ih =>
     rw [ih];
     rfl
+
+theorem append_nil {α : Type} (l : List α) :
+    Eq (List α) (append l (List.nil α)) l := by
+  induction l with
+  | nil => rfl
+  | cons a t ih => rw [ih]; rfl
+
+theorem append_assoc {α : Type} (l₁ l₂ l₃ : List α) :
+    Eq (List α) (append (append l₁ l₂) l₃) (append l₁ (append l₂ l₃)) := by
+  induction l₁ with
+  | nil => rfl
+  | cons a t ih => rw [ih]; rfl
+
+theorem map_append {α β : Type} (f : α → β) (l₁ l₂ : List α) :
+    Eq (List β) (map f (append l₁ l₂))
+      (append (map f l₁) (map f l₂)) := by
+  induction l₁ with
+  | nil => rfl
+  | cons a t ih => rw [ih]; rfl
+
+theorem map_id {α : Type} (l : List α) :
+    Eq (List α) (map (fun (x : α) => x) l) l := by
+  induction l with
+  | nil => rfl
+  | cons a t ih => rw [ih]; rfl
+
+theorem map_map {α β γ : Type} (g : β → γ) (f : α → β) (l : List α) :
+    Eq (List γ) (map g (map f l)) (map (fun x => g (f x)) l) := by
+  induction l with
+  | nil => rfl
+  | cons a t ih => rw [ih]; rfl
+
+theorem len_rev {α : Type} (l : List α) :
+    Eq Nat (len (rev l)) (len l) := by
+  induction l with
+  | nil => rfl
+  | cons a t ih =>
+    rw [len_append (rev t) (List.cons α a (List.nil α))];
+    rw [ih];
+    rw [Nat.add_one (len t)];
+    rfl
+
+theorem rev_append {α : Type} (l₁ l₂ : List α) :
+    Eq (List α) (rev (append l₁ l₂))
+      (append (rev l₂) (rev l₁)) := by
+  induction l₁ with
+  | nil => rw [append_nil (rev l₂)]; rfl
+  | cons a t ih =>
+    rw [ih];
+    rw [append_assoc (rev l₂) (rev t) (List.cons α a (List.nil α))];
+    rfl
+
+theorem rev_rev {α : Type} (l : List α) :
+    Eq (List α) (rev (rev l)) l := by
+  induction l with
+  | nil => rfl
+  | cons a t ih =>
+    rw [rev_append (rev t) (List.cons α a (List.nil α))];
+    rw [ih];
+    rfl
+
+theorem sum_append (l₁ l₂ : List Nat) :
+    Eq Nat (sum (append l₁ l₂)) (Nat.add (sum l₁) (sum l₂)) := by
+  induction l₁ with
+  | nil => rw [Nat.zero_add]; rfl
+  | cons a t ih =>
+    rw [ih];
+    rw [← Nat.add_assoc];
+    rfl
