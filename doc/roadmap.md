@@ -225,8 +225,8 @@ mathlib 級系統，需要依序補上什麼。
     `Finset`/`Multiset` 的集合基礎已具備。v30 開始定義 `Fintype` 枚舉與
     `card`，並計算 Bool 的基數；Bool 枚舉的無重複性已獨立證明，但尚未
     `Fintype α` 現已用 `Subtype` 封裝無重複列舉與完整性；Bool 為首個實例，
-    `Fintype.card α` 可由 instance search 推得；Bool 與 Unit 的基數分別計算為
-    2 與 1。直接使用自訂 structure
+    `Fintype.card α` 可由 instance search 推得；Bool、Unit、`Option Unit` 的
+    基數已計算並證為 2、1、2。直接使用自訂 structure
     封裝 dependent proof 欄位會撞到
     recursor 核心型別錯誤，因此目前以 Subtype 表示。Bool 的 `rec` / `recType`
     已成為核心歸納型別消去子；`match` 尚不支援 dependent motive。仍沒有

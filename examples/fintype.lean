@@ -132,3 +132,73 @@ def Unit.card : Nat := Fintype.card Unit
 #eval Unit.card
 
 theorem Unit.card_eq_one : Eq Nat Unit.card 1 := rfl
+
+def OptionUnit.toNat (o : Option Unit) : Nat :=
+  match o with
+  | Option.none => 0
+  | Option.some u => 1
+
+theorem OptionUnit.none_ne_some (u : Unit) :
+    Not (Eq (Option Unit) (Option.none Unit) (Option.some Unit u)) :=
+  fun h => Nat.succ_ne_zero 0
+    (Eq.symm Nat 0 1
+      (congrArg (Option Unit) Nat OptionUnit.toNat
+        (Option.none Unit) (Option.some Unit u) h))
+
+def OptionUnit.elements : List (Option Unit) :=
+  List.cons (Option Unit) (Option.none Unit)
+    (List.cons (Option Unit) (Option.some Unit Unit.unit)
+      (List.nil (Option Unit)))
+
+theorem OptionUnit.elements_nodup : List.Nodup OptionUnit.elements :=
+  And.intro
+    (Not (List.Mem (Option.none Unit)
+      (List.cons (Option Unit) (Option.some Unit Unit.unit)
+        (List.nil (Option Unit)))))
+    (List.Nodup
+      (List.cons (Option Unit) (Option.some Unit Unit.unit)
+        (List.nil (Option Unit))))
+    (fun h => Or.elim
+      (Eq (Option Unit) (Option.none Unit) (Option.some Unit Unit.unit))
+      False False h (OptionUnit.none_ne_some Unit.unit) (fun hf => hf))
+    (And.intro
+      (Not (List.Mem (Option.some Unit Unit.unit) (List.nil (Option Unit))))
+      (List.Nodup (List.nil (Option Unit)))
+      (fun h => h)
+      (fun p hp => hp))
+
+theorem OptionUnit.elements_complete (o : Option Unit) :
+    List.Mem o OptionUnit.elements :=
+  by induction o with
+  | none => exact Or.inl
+      (Eq (Option Unit) (Option.none Unit) (Option.none Unit))
+      (List.Mem (Option.none Unit)
+        (List.cons (Option Unit) (Option.some Unit Unit.unit)
+          (List.nil (Option Unit))))
+      (Eq.refl (Option Unit) (Option.none Unit))
+  | some u => induction u with
+    | unit => exact Or.inr
+        (Eq (Option Unit) (Option.some Unit Unit.unit) (Option.none Unit))
+        (List.Mem (Option.some Unit Unit.unit)
+          (List.cons (Option Unit) (Option.some Unit Unit.unit)
+            (List.nil (Option Unit))))
+        (Or.inl
+          (Eq (Option Unit) (Option.some Unit Unit.unit)
+            (Option.some Unit Unit.unit))
+          False
+          (Eq.refl (Option Unit) (Option.some Unit Unit.unit)))
+
+instance OptionUnitFintype : Fintype (Option Unit) :=
+  Subtype.mk (List (Option Unit))
+    (fun xs => And (List.Nodup xs)
+      ((o : Option Unit) → List.Mem o xs))
+    OptionUnit.elements
+    (And.intro (List.Nodup OptionUnit.elements)
+      ((o : Option Unit) → List.Mem o OptionUnit.elements)
+      OptionUnit.elements_nodup OptionUnit.elements_complete)
+
+def OptionUnit.card : Nat := Fintype.card (Option Unit)
+
+#eval OptionUnit.card
+
+theorem OptionUnit.card_eq_two : Eq Nat OptionUnit.card 2 := rfl
