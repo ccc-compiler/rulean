@@ -400,6 +400,12 @@ theorem Decidable.complete (p : Prop) (d : Decidable p) : Or p (Not p) :=
     (fun hn => Or.inr p (Not p) hn)
     d
 
+def Decidable.toBool {p : Prop} (d : Decidable p) : Bool :=
+  Decidable.recType p (fun _ => Bool)
+    (fun h => Bool.true)
+    (fun h => Bool.false)
+    d
+
 structure DecidableEq (α : Type) where {
   decEq : (a b : α) → Decidable (Eq α a b)
 }
@@ -658,3 +664,8 @@ def OptionUnit.card : Nat := Fintype.card (Option Unit)
 #eval OptionUnit.card
 
 theorem OptionUnit.card_eq_two : Eq Nat OptionUnit.card 2 := rfl
+
+#eval Decidable.toBool (Bool.decEq Bool.true Bool.false)
+
+theorem Bool.true_ne_false_decides_false :
+    Eq Bool (Decidable.toBool (Bool.decEq Bool.true Bool.false)) Bool.false := rfl

@@ -249,10 +249,10 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.52：List membership decision**——已以 DecidableEq 遞迴決定 List membership，
       並證每個 membership 命題或其否定成立。
     - **v0.53：Finset membership decision**——沿用 List 的 DecidableEq 遞迴判定，
-      提供 Finset 層的決策值與完備性定理。這版確認目前 Decidable 的證明分支
-      無法消去到 Type，因此尚不足以實作可計算且去重的 union。
-    - **v0.54：可計算決策資料**——加入可安全消去到 Type 的布林判定資料及其
-      正確性連結，讓 Finset 運算可依判定結果分支。
+      提供 Finset 層的決策值與完備性定理。
+    - **v0.54：Decidable computation**——以 `Decidable.recType` 把決策值轉為 Bool，
+      並驗證 Bool equality decision 的計算結果。`Finset` union 還需解決在決策分支
+      中建構帶有 Nodup 證明的 Subtype 結果；不能只依賴 Bool 計算值丟失證明。
     - **v0.55：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
       交換/結合律（以逐點等價表達）和對 subset 的單調性。
     - **v0.56：Finset filter**——定義 predicate filter，證 membership 與 subset
