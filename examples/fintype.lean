@@ -177,6 +177,20 @@ theorem List.nodup_append {α : Type} (xs ys : List α) :
             (fun x hxTail => hdisj x
               (Or.inr (Eq α x a) (List.Mem x tail) hxTail)))
 
+theorem List.nodup_map {α β : Type} (f : α → β) (xs : List α) :
+    Injective f → List.Nodup xs → List.Nodup (List.map f xs) := by
+  induction xs with
+  | nil => exact fun hinj hnodup => hnodup
+  | cons a tail ih => exact fun hinj hnodup =>
+      And.intro
+        (Not (List.Mem (f a) (List.map f tail)))
+        (List.Nodup (List.map f tail))
+        (fun hmem =>
+          (And.left (Not (List.Mem a tail)) (List.Nodup tail) hnodup)
+            (List.mem_map_reflect f a tail hinj hmem))
+        (ih hinj
+          (And.right (Not (List.Mem a tail)) (List.Nodup tail) hnodup))
+
 structure Subtype (α : Type) (p : α → Prop) where {
   val : α,
   property : p val
@@ -199,6 +213,9 @@ def Finset.singleton {α : Type} (a : α) : Finset α :=
 def Finset.elements {α : Type} (s : Finset α) : List α :=
   Subtype.val (List α) List.Nodup s
 
+def Finset.nodup {α : Type} (s : Finset α) : List.Nodup (Finset.elements s) :=
+  Subtype.property (List α) List.Nodup s
+
 def Finset.mem {α : Type} (a : α) (s : Finset α) : Prop :=
   List.Mem a (Finset.elements s)
 
@@ -219,6 +236,13 @@ def Finset.insert {α : Type} (a : α) (s : Finset α)
       (List.Nodup (Finset.elements s))
       notMem
       (Subtype.property (List α) List.Nodup s))
+
+def Finset.image {α β : Type} (f : α → β) (s : Finset α)
+    (hinj : Injective f) : Finset β :=
+  Subtype.mk (List β) List.Nodup
+    (List.map f (Finset.elements s))
+    (List.nodup_map f (Finset.elements s) hinj (Finset.nodup s))
+
 
 def Finset.unionDisjoint {α : Type} (s t : Finset α)
     (h : Finset.disjoint s t) : Finset α :=
@@ -281,6 +305,26 @@ theorem Finset.card_unionDisjoint {α : Type} (s t : Finset α)
     Eq Nat (Finset.card (Finset.unionDisjoint s t h))
       (Nat.add (Finset.card s) (Finset.card t)) :=
   List.length_append (Finset.elements s) (Finset.elements t)
+
+theorem Finset.card_image {α β : Type} (f : α → β) (s : Finset α)
+    (hinj : Injective f) :
+    Eq Nat (Finset.card (Finset.image f s hinj)) (Finset.card s) :=
+  List.length_map f (Finset.elements s)
+
+theorem Finset.mem_image_iff {α β : Type} (f : α → β) (s : Finset α)
+    (hinj : Injective f) (x : α) :
+    Iff (Finset.mem x s)
+      (Finset.mem (f x) (Finset.image f s hinj)) :=
+  List.mem_map_iff_injective f x (Finset.elements s) hinj
+
+def Nat.singleton_image : Finset Nat :=
+  Finset.image (fun n => n) (Finset.singleton 4) (fun a b h => h)
+
+#eval Finset.card Nat.singleton_image
+
+theorem Nat.singleton_image_card : Eq Nat (Finset.card Nat.singleton_image) 1 := rfl
+
+
 
 theorem Finset.card_insert {α : Type} (a : α) (s : Finset α)
     (notMem : Not (Finset.mem a s)) :
