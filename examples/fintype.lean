@@ -46,7 +46,7 @@ def Fintype.complete {α : Type} (F : Fintype α) (x : α) :
   And.right (List.Nodup (Fintype.elements F))
     ((x : α) → List.Mem x (Fintype.elements F)) (Fintype.valid F) x
 
-def Fintype.card {α : Type} (F : Fintype α) : Nat :=
+def Fintype.card {α : Type} {F : Fintype α} : Nat :=
   List.length (Fintype.elements F)
 
 def Bool.elements : List Bool :=
@@ -92,8 +92,10 @@ instance BoolFintype : Fintype Bool :=
       ((b : Bool) → List.Mem b Bool.elements)
       Bool.elements_nodup Bool.elements_complete)
 
-#eval Fintype.card BoolFintype
+def Bool.card : Nat := Fintype.card
+
+#eval Bool.card
 #eval Bool.toNat Bool.true
 #eval Bool.toNat Bool.false
 
-theorem Bool.card_eq_two : Eq Nat (Fintype.card BoolFintype) 2 := rfl
+theorem Bool.card_eq_two : Eq Nat Bool.card 2 := rfl
