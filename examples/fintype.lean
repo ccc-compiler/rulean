@@ -7,6 +7,17 @@ def List.length {α : Type} (xs : List α) : Nat :=
   | nil => 0
   | cons x ys => Nat.succ (List.length ys)
 
+def List.map {α β : Type} (f : α → β) (xs : List α) : List β :=
+  match xs with
+  | nil => List.nil β
+  | cons x tail => List.cons β (f x) (List.map f tail)
+
+theorem List.length_map {α β : Type} (f : α → β) (xs : List α) :
+    Eq Nat (List.length (List.map f xs)) (List.length xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x tail ih => simp [List.map, List.length, ih]
+
 def List.append {α : Type} (xs ys : List α) : List α :=
   match xs with
   | nil => ys
