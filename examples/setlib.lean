@@ -120,6 +120,55 @@ theorem Set.image_subset {α β : Type} (f : α → β) (s t : Set α)
         (hst x (And.left (Set.mem s x) (Eq β (f x) y) hx))
         (And.right (Set.mem s x) (Eq β (f x) y) hx)))
 
+theorem Set.preimage_inter {α β : Type} (f : α → β) (s t : Set β) :
+    Set.ExtensionalEq (Set.preimage f (Set.inter s t))
+      (Set.inter (Set.preimage f s) (Set.preimage f t)) :=
+  fun x => Iff.intro
+    (Set.mem (Set.preimage f (Set.inter s t)) x)
+    (Set.mem (Set.inter (Set.preimage f s) (Set.preimage f t)) x)
+    (fun h => And.intro (Set.mem (Set.preimage f s) x)
+      (Set.mem (Set.preimage f t) x)
+      (And.left (Set.mem s (f x)) (Set.mem t (f x)) h)
+      (And.right (Set.mem s (f x)) (Set.mem t (f x)) h))
+    (fun h => And.intro (Set.mem s (f x)) (Set.mem t (f x))
+      (And.left (Set.mem (Set.preimage f s) x) (Set.mem (Set.preimage f t) x) h)
+      (And.right (Set.mem (Set.preimage f s) x) (Set.mem (Set.preimage f t) x) h))
+
+theorem Set.preimage_union {α β : Type} (f : α → β) (s t : Set β) :
+    Set.ExtensionalEq (Set.preimage f (Set.union s t))
+      (Set.union (Set.preimage f s) (Set.preimage f t)) :=
+  fun x => Iff.intro
+    (Set.mem (Set.preimage f (Set.union s t)) x)
+    (Set.mem (Set.union (Set.preimage f s) (Set.preimage f t)) x)
+    (fun h => Or.elim (Set.mem s (f x)) (Set.mem t (f x))
+      (Set.mem (Set.union (Set.preimage f s) (Set.preimage f t)) x) h
+      (fun hs => Or.inl (Set.mem (Set.preimage f s) x)
+        (Set.mem (Set.preimage f t) x) hs)
+      (fun ht => Or.inr (Set.mem (Set.preimage f s) x)
+        (Set.mem (Set.preimage f t) x) ht))
+    (fun h => Or.elim (Set.mem (Set.preimage f s) x)
+      (Set.mem (Set.preimage f t) x) (Set.mem (Set.preimage f (Set.union s t)) x) h
+      (fun hs => Or.inl (Set.mem s (f x)) (Set.mem t (f x)) hs)
+      (fun ht => Or.inr (Set.mem s (f x)) (Set.mem t (f x)) ht))
+
+theorem Set.image_inter_subset {α β : Type} (f : α → β) (s t : Set α) :
+    Set.subset (Set.image f (Set.inter s t))
+      (Set.inter (Set.image f s) (Set.image f t)) :=
+  fun y h => Exists.elim α
+    (fun x => And (Set.mem (Set.inter s t) x) (Eq β (f x) y))
+    (Set.mem (Set.inter (Set.image f s) (Set.image f t)) y) h
+    (fun x hx => And.intro (Set.mem (Set.image f s) y) (Set.mem (Set.image f t) y)
+      (Exists.intro α (fun z => And (Set.mem s z) (Eq β (f z) y)) x
+        (And.intro (Set.mem s x) (Eq β (f x) y)
+          (And.left (Set.mem s x) (Set.mem t x)
+            (And.left (Set.mem (Set.inter s t) x) (Eq β (f x) y) hx))
+          (And.right (Set.mem (Set.inter s t) x) (Eq β (f x) y) hx)))
+      (Exists.intro α (fun z => And (Set.mem t z) (Eq β (f z) y)) x
+        (And.intro (Set.mem t x) (Eq β (f x) y)
+          (And.right (Set.mem s x) (Set.mem t x)
+            (And.left (Set.mem (Set.inter s t) x) (Eq β (f x) y) hx))
+          (And.right (Set.mem (Set.inter s t) x) (Eq β (f x) y) hx))))
+
 theorem Set.empty_subset {α : Type} (s : Set α) : Set.subset Set.empty s :=
   fun x hx => False.elim (Set.mem s x) hx
 
