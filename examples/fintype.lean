@@ -676,6 +676,116 @@ theorem Finset.union_subset_iff {α : Type} (D : DecidableEq α)
         (And.left (Finset.subset s u) (Finset.subset t u) h x)
         (And.right (Finset.subset s u) (Finset.subset t u) h x))
 
+theorem Iff.trans (p q r : Prop) (hpq : Iff p q) (hqr : Iff q r) :
+    Iff p r :=
+  Iff.intro p r
+    (fun hp => Iff.mp q r hqr (Iff.mp p q hpq hp))
+    (fun hr => Iff.mpr p q hpq (Iff.mpr q r hqr hr))
+
+theorem Iff.symm (p q : Prop) (h : Iff p q) : Iff q p :=
+  Iff.intro q p (Iff.mpr p q h) (Iff.mp p q h)
+
+theorem Or.assoc (p q r : Prop) :
+    Iff (Or (Or p q) r) (Or p (Or q r)) :=
+  Iff.intro
+    (Or (Or p q) r)
+    (Or p (Or q r))
+    (fun h => Or.elim (Or p q) r (Or p (Or q r)) h
+      (fun hpq => Or.elim p q (Or p (Or q r)) hpq
+        (fun hp => Or.inl p (Or q r) hp)
+        (fun hq => Or.inr p (Or q r) (Or.inl q r hq)))
+      (fun hr => Or.inr p (Or q r) (Or.inr q r hr)))
+    (fun h => Or.elim p (Or q r) (Or (Or p q) r) h
+      (fun hp => Or.inl (Or p q) r (Or.inl p q hp))
+      (fun hqr => Or.elim q r (Or (Or p q) r) hqr
+        (fun hq => Or.inl (Or p q) r (Or.inr p q hq))
+        (fun hr => Or.inr (Or p q) r hr)))
+
+theorem Finset.mem_union3_left_iff {α : Type} (D : DecidableEq α)
+    (x : α) (s t u : Finset α) :
+    Iff (Finset.mem x (Finset.union D (Finset.union D s t) u))
+      (Or (Or (Finset.mem x s) (Finset.mem x t)) (Finset.mem x u)) :=
+  Iff.trans
+    (Finset.mem x (Finset.union D (Finset.union D s t) u))
+    (Or (Finset.mem x (Finset.union D s t)) (Finset.mem x u))
+    (Or (Or (Finset.mem x s) (Finset.mem x t)) (Finset.mem x u))
+    (Finset.mem_union_iff D x (Finset.union D s t) u)
+    (Iff.intro
+      (Or (Finset.mem x (Finset.union D s t)) (Finset.mem x u))
+      (Or (Or (Finset.mem x s) (Finset.mem x t)) (Finset.mem x u))
+      (fun h => Or.elim (Finset.mem x (Finset.union D s t))
+        (Finset.mem x u)
+        (Or (Or (Finset.mem x s) (Finset.mem x t)) (Finset.mem x u)) h
+        (fun hst => Or.inl (Or (Finset.mem x s) (Finset.mem x t))
+          (Finset.mem x u)
+          (Iff.mp (Finset.mem x (Finset.union D s t))
+            (Or (Finset.mem x s) (Finset.mem x t))
+            (Finset.mem_union_iff D x s t) hst))
+        (fun hu => Or.inr (Or (Finset.mem x s) (Finset.mem x t))
+          (Finset.mem x u) hu))
+      (fun h => Or.elim (Or (Finset.mem x s) (Finset.mem x t))
+        (Finset.mem x u)
+        (Or (Finset.mem x (Finset.union D s t)) (Finset.mem x u)) h
+        (fun hst => Or.inl (Finset.mem x (Finset.union D s t))
+          (Finset.mem x u)
+          (Iff.mpr (Finset.mem x (Finset.union D s t))
+            (Or (Finset.mem x s) (Finset.mem x t))
+            (Finset.mem_union_iff D x s t) hst))
+        (fun hu => Or.inr (Finset.mem x (Finset.union D s t))
+          (Finset.mem x u) hu)))
+
+theorem Finset.mem_union3_right_iff {α : Type} (D : DecidableEq α)
+    (x : α) (s t u : Finset α) :
+    Iff (Finset.mem x (Finset.union D s (Finset.union D t u)))
+      (Or (Finset.mem x s) (Or (Finset.mem x t) (Finset.mem x u))) :=
+  Iff.trans
+    (Finset.mem x (Finset.union D s (Finset.union D t u)))
+    (Or (Finset.mem x s) (Finset.mem x (Finset.union D t u)))
+    (Or (Finset.mem x s) (Or (Finset.mem x t) (Finset.mem x u)))
+    (Finset.mem_union_iff D x s (Finset.union D t u))
+    (Iff.intro
+      (Or (Finset.mem x s) (Finset.mem x (Finset.union D t u)))
+      (Or (Finset.mem x s) (Or (Finset.mem x t) (Finset.mem x u)))
+      (fun h => Or.elim (Finset.mem x s)
+        (Finset.mem x (Finset.union D t u))
+        (Or (Finset.mem x s) (Or (Finset.mem x t) (Finset.mem x u))) h
+        (fun hs => Or.inl (Finset.mem x s)
+          (Or (Finset.mem x t) (Finset.mem x u)) hs)
+        (fun htu => Or.inr (Finset.mem x s)
+          (Or (Finset.mem x t) (Finset.mem x u))
+          (Iff.mp (Finset.mem x (Finset.union D t u))
+            (Or (Finset.mem x t) (Finset.mem x u))
+            (Finset.mem_union_iff D x t u) htu)))
+      (fun h => Or.elim (Finset.mem x s)
+        (Or (Finset.mem x t) (Finset.mem x u))
+        (Or (Finset.mem x s) (Finset.mem x (Finset.union D t u))) h
+        (fun hs => Or.inl (Finset.mem x s)
+          (Finset.mem x (Finset.union D t u)) hs)
+        (fun htu => Or.inr (Finset.mem x s)
+          (Finset.mem x (Finset.union D t u))
+          (Iff.mpr (Finset.mem x (Finset.union D t u))
+            (Or (Finset.mem x t) (Finset.mem x u))
+            (Finset.mem_union_iff D x t u) htu))))
+
+theorem Finset.union_assoc_mem {α : Type} (D : DecidableEq α)
+    (x : α) (s t u : Finset α) :
+    Iff (Finset.mem x (Finset.union D (Finset.union D s t) u))
+      (Finset.mem x (Finset.union D s (Finset.union D t u))) :=
+  Iff.trans
+    (Finset.mem x (Finset.union D (Finset.union D s t) u))
+    (Or (Or (Finset.mem x s) (Finset.mem x t)) (Finset.mem x u))
+    (Finset.mem x (Finset.union D s (Finset.union D t u)))
+    (Finset.mem_union3_left_iff D x s t u)
+    (Iff.trans
+      (Or (Or (Finset.mem x s) (Finset.mem x t)) (Finset.mem x u))
+      (Or (Finset.mem x s) (Or (Finset.mem x t) (Finset.mem x u)))
+      (Finset.mem x (Finset.union D s (Finset.union D t u)))
+      (Or.assoc (Finset.mem x s) (Finset.mem x t) (Finset.mem x u))
+      (Iff.symm
+        (Finset.mem x (Finset.union D s (Finset.union D t u)))
+        (Or (Finset.mem x s) (Or (Finset.mem x t) (Finset.mem x u)))
+        (Finset.mem_union3_right_iff D x s t u)))
+
 def Bool.decEq (a b : Bool) : Decidable (Eq Bool a b) :=
   Bool.recType (fun a => (b : Bool) → Decidable (Eq Bool a b))
     (fun b => Bool.recType (fun b => Decidable (Eq Bool Bool.true b))
