@@ -15,11 +15,20 @@ def Set.inter {α : Type} (s t : Set α) : Set α :=
 def Set.union {α : Type} (s t : Set α) : Set α :=
   fun x => Or (Set.mem s x) (Set.mem t x)
 
+def Set.compl {α : Type} (s : Set α) : Set α :=
+  fun x => Not (Set.mem s x)
+
+def Set.diff {α : Type} (s t : Set α) : Set α :=
+  Set.inter s (Set.compl t)
+
 def Set.subset {α : Type} (s t : Set α) : Prop :=
   (x : α) → Set.mem s x → Set.mem t x
 
 def Set.ExtensionalEq {α : Type} (s t : Set α) : Prop :=
   (x : α) → Iff (Set.mem s x) (Set.mem t x)
+
+def Set.Disjoint {α : Type} (s t : Set α) : Prop :=
+  (x : α) → Not (And (Set.mem s x) (Set.mem t x))
 
 theorem Set.mem_empty {α : Type} (x : α) : Iff (Set.mem Set.empty x) False :=
   Iff.intro (Set.mem Set.empty x) False (fun h => h) (fun h => h)
@@ -43,6 +52,23 @@ theorem Set.mem_union {α : Type} (s t : Set α) (x : α) :
     (fun h => h)
     (fun h => h)
 
+theorem Set.mem_compl {α : Type} (s : Set α) (x : α) :
+    Iff (Set.mem (Set.compl s) x) (Not (Set.mem s x)) :=
+  Iff.intro (Set.mem (Set.compl s) x) (Not (Set.mem s x)) (fun h => h) (fun h => h)
+
+theorem Set.mem_diff {α : Type} (s t : Set α) (x : α) :
+    Iff (Set.mem (Set.diff s t) x)
+      (And (Set.mem s x) (Not (Set.mem t x))) :=
+  Iff.intro
+    (Set.mem (Set.diff s t) x)
+    (And (Set.mem s x) (Not (Set.mem t x)))
+    (fun h => And.intro (Set.mem s x) (Not (Set.mem t x))
+      (And.left (Set.mem s x) (Set.mem (Set.compl t) x) h)
+      (And.right (Set.mem s x) (Set.mem (Set.compl t) x) h))
+    (fun h => And.intro (Set.mem s x) (Set.mem (Set.compl t) x)
+      (And.left (Set.mem s x) (Not (Set.mem t x)) h)
+      (And.right (Set.mem s x) (Not (Set.mem t x)) h))
+
 theorem Set.subset_refl {α : Type} (s : Set α) : Set.subset s s :=
   fun _ h => h
 
@@ -63,6 +89,26 @@ theorem Set.inter_subset_left {α : Type} (s t : Set α) :
 theorem Set.inter_subset_right {α : Type} (s t : Set α) :
     Set.subset (Set.inter s t) t :=
   fun x h => And.right (Set.mem s x) (Set.mem t x) h
+
+theorem Set.diff_subset_left {α : Type} (s t : Set α) :
+    Set.subset (Set.diff s t) s :=
+  Set.inter_subset_left s (Set.compl t)
+
+theorem Set.diff_subset_compl {α : Type} (s t : Set α) :
+    Set.subset (Set.diff s t) (Set.compl t) :=
+  Set.inter_subset_right s (Set.compl t)
+
+theorem Set.disjoint_comm {α : Type} (s t : Set α) :
+    Set.Disjoint s t → Set.Disjoint t s :=
+  fun h x hx => h x (And.intro (Set.mem s x) (Set.mem t x)
+    (And.right (Set.mem t x) (Set.mem s x) hx)
+    (And.left (Set.mem t x) (Set.mem s x) hx))
+
+theorem Set.disjoint_diff_right {α : Type} (s t : Set α) :
+    Set.Disjoint (Set.diff s t) t :=
+  fun x h => And.right (Set.mem s x) (Not (Set.mem t x))
+    (And.left (Set.mem (Set.diff s t) x) (Set.mem t x) h)
+    (And.right (Set.mem (Set.diff s t) x) (Set.mem t x) h)
 
 theorem Set.subset_inter {α : Type} (s t u : Set α)
     (hs : Set.subset s t) (ht : Set.subset s u) : Set.subset s (Set.inter t u) :=
