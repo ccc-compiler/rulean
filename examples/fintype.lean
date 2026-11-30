@@ -42,6 +42,9 @@ def Finset.elements {α : Type} (s : Finset α) : List α :=
 def Finset.mem {α : Type} (a : α) (s : Finset α) : Prop :=
   List.Mem a (Finset.elements s)
 
+def Finset.subset {α : Type} (s t : Finset α) : Prop :=
+  (x : α) → Finset.mem x s → Finset.mem x t
+
 def Finset.card {α : Type} (s : Finset α) : Nat :=
   List.length (Finset.elements s)
 
@@ -77,6 +80,23 @@ theorem Finset.mem_of_mem_insert {α : Type} (a x : α) (s : Finset α)
     (notMem : Not (Finset.mem a s)) (h : Finset.mem x s) :
     Finset.mem x (Finset.insert a s notMem) :=
   Or.inr (Eq α x a) (List.Mem x (Finset.elements s)) h
+
+theorem Finset.mem_insert_iff {α : Type} (a x : α) (s : Finset α)
+    (notMem : Not (Finset.mem a s)) :
+    Iff (Finset.mem x (Finset.insert a s notMem))
+      (Or (Eq α x a) (Finset.mem x s)) :=
+  Iff.intro
+    (Finset.mem x (Finset.insert a s notMem))
+    (Or (Eq α x a) (Finset.mem x s))
+    (fun h => h)
+    (fun h => h)
+
+theorem Finset.subset_refl {α : Type} (s : Finset α) :
+    Finset.subset s s := fun x hx => hx
+
+theorem Finset.subset_trans {α : Type} (s t u : Finset α)
+    (hst : Finset.subset s t) (htu : Finset.subset t u) :
+    Finset.subset s u := fun x hx => htu x (hst x hx)
 
 theorem Finset.card_insert {α : Type} (a : α) (s : Finset α)
     (notMem : Not (Finset.mem a s)) :
