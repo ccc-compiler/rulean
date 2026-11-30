@@ -413,6 +413,33 @@ theorem DecidableEq.eq_or_ne {α : Type} {D : DecidableEq α} (a b : α) :
     Or (Eq α a b) (Not (Eq α a b)) :=
   Decidable.complete (Eq α a b) (DecidableEq.decEq α D a b)
 
+def Decidable.or {p q : Prop} (dp : Decidable p) (dq : Decidable q) :
+    Decidable (Or p q) :=
+  match dp with
+  | Decidable.isTrue hp =>
+      Decidable.isTrue (Or p q) (Or.inl p q hp)
+  | Decidable.isFalse hnp =>
+      match dq with
+      | Decidable.isTrue hq =>
+          Decidable.isTrue (Or p q) (Or.inr p q hq)
+      | Decidable.isFalse hnq =>
+          Decidable.isFalse (Or p q)
+            (fun hor => Or.elim p q False hor hnp hnq)
+
+def List.decMem {α : Type} (D : DecidableEq α) (x : α)
+    (xs : List α) : Decidable (List.Mem x xs) :=
+  List.recType α
+    (fun xs => Decidable (List.Mem x xs))
+    (Decidable.isFalse (List.Mem x (List.nil α)) (fun h => h))
+    (fun y ys ih =>
+      Decidable.or (DecidableEq.decEq α D x y) ih)
+    xs
+
+theorem List.mem_decidable {α : Type} (D : DecidableEq α) (x : α)
+    (xs : List α) :
+    Or (List.Mem x xs) (Not (List.Mem x xs)) :=
+  Decidable.complete (List.Mem x xs) (List.decMem D x xs)
+
 def Bool.decEq (a b : Bool) : Decidable (Eq Bool a b) :=
   Bool.recType (fun a => (b : Bool) → Decidable (Eq Bool a b))
     (fun b => Bool.recType (fun b => Decidable (Eq Bool Bool.true b))

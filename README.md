@@ -182,7 +182,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   list append/map laws, length, duplicate-freedom, and injective-map membership
   equivalence; injective finite-set image preserves cardinality;
   finite-type enumerations convert to finite sets without changing cardinality;
-  `DecidableEq` instances for Bool, Unit, and `Option Unit`;
+  `DecidableEq` instances for Bool, Unit, and `Option Unit`, plus decidable list
+  membership;
   disjoint union with membership and cardinality laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

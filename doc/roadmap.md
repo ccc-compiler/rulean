@@ -246,11 +246,13 @@ mathlib 級系統，需要依序補上什麼。
       都在其中且基數等於該 Fintype 列舉的長度。
     - **v0.51：DecidableEq foundation**——已提供 Decidable/DecidableEq、Bool、Unit、
       `Option Unit` 實例，並證通用 eq-or-ne 完備性。
-    - **v0.52：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
+    - **v0.52：List membership decision**——已以 DecidableEq 遞迴決定 List membership，
+      並證每個 membership 命題或其否定成立。
+    - **v0.53：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
       交換/結合律（以逐點等價表達）和對 subset 的單調性。
-    - **v0.53：Finset filter**——定義 predicate filter，證 membership 與 subset
+    - **v0.54：Finset filter**——定義 predicate filter，證 membership 與 subset
       定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。
-    - **v0.54+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+    - **v0.55+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
       不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
