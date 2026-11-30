@@ -209,7 +209,8 @@ mathlib 級系統，需要依序補上什麼。
     算術及歸納引理證出，並提供 Nat 的 `PartialOrder` / `LinearOrder` instances；
     任意 preorder 的嚴格序有不可自反性與傳遞性。`Nat.lt` / `Nat.le` 的存在量詞
     定義、主要推理引理與 `Fin` 也保留在 `examples/orderlib.lean`。
-    `Lattice.inf_comm`、`Lattice.sup_comm` 與吸收律已由格欄位推導。尚未完成：
+    `Lattice.inf_comm`、`Lattice.sup_comm`、結合律、冪等律與吸收律已由格欄位
+    推導。尚未完成：
     Nat 的 `inf` / `sup` instance、`CompleteLattice` 及其基本定理；`Real` 改為
     公理化的完備有序域（明確標示為假設）。驗收檔案：`examples/orderlib.lean`。
 11. **v28：代數階層**——`Monoid`/`Group`/`Ring`/`Field`/`Module`，

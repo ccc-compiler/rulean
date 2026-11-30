@@ -260,6 +260,53 @@ theorem Lattice.sup_inf_left {α : Type} {L : Lattice α} (a b : α) :
     (L.sup_le a (L.inf a b) a (L.le_refl a) (L.inf_le_left a b))
     (L.le_sup_left a (L.inf a b))
 
+theorem Lattice.inf_idem {α : Type} {L : Lattice α} (a : α) :
+    Eq α (L.inf a a) a :=
+  L.le_antisymm (L.inf a a) a (L.inf_le_left a a)
+    (L.le_inf a a a (L.le_refl a) (L.le_refl a))
+
+theorem Lattice.sup_idem {α : Type} {L : Lattice α} (a : α) :
+    Eq α (L.sup a a) a :=
+  L.le_antisymm (L.sup a a) a
+    (L.sup_le a a a (L.le_refl a) (L.le_refl a))
+    (L.le_sup_left a a)
+
+theorem Lattice.inf_assoc {α : Type} {L : Lattice α} (a b c : α) :
+    Eq α (L.inf (L.inf a b) c) (L.inf a (L.inf b c)) :=
+  L.le_antisymm (L.inf (L.inf a b) c) (L.inf a (L.inf b c))
+    (L.le_inf (L.inf (L.inf a b) c) a (L.inf b c)
+      (L.le_trans (L.inf (L.inf a b) c) (L.inf a b) a
+        (L.inf_le_left (L.inf a b) c) (L.inf_le_left a b))
+      (L.le_inf (L.inf (L.inf a b) c) b c
+        (L.le_trans (L.inf (L.inf a b) c) (L.inf a b) b
+          (L.inf_le_left (L.inf a b) c) (L.inf_le_right a b))
+        (L.inf_le_right (L.inf a b) c)))
+    (L.le_inf (L.inf a (L.inf b c)) (L.inf a b) c
+      (L.le_inf (L.inf a (L.inf b c)) a b
+        (L.inf_le_left a (L.inf b c))
+        (L.le_trans (L.inf a (L.inf b c)) (L.inf b c) b
+          (L.inf_le_right a (L.inf b c)) (L.inf_le_left b c)))
+      (L.le_trans (L.inf a (L.inf b c)) (L.inf b c) c
+        (L.inf_le_right a (L.inf b c)) (L.inf_le_right b c)))
+
+theorem Lattice.sup_assoc {α : Type} {L : Lattice α} (a b c : α) :
+    Eq α (L.sup (L.sup a b) c) (L.sup a (L.sup b c)) :=
+  L.le_antisymm (L.sup (L.sup a b) c) (L.sup a (L.sup b c))
+    (L.sup_le (L.sup a b) c (L.sup a (L.sup b c))
+      (L.sup_le a b (L.sup a (L.sup b c))
+        (L.le_sup_left a (L.sup b c))
+        (L.le_trans b (L.sup b c) (L.sup a (L.sup b c))
+          (L.le_sup_left b c) (L.le_sup_right a (L.sup b c))))
+      (L.le_trans c (L.sup b c) (L.sup a (L.sup b c))
+        (L.le_sup_right b c) (L.le_sup_right a (L.sup b c))))
+    (L.sup_le a (L.sup b c) (L.sup (L.sup a b) c)
+      (L.le_trans a (L.sup a b) (L.sup (L.sup a b) c)
+        (L.le_sup_left a b) (L.le_sup_left (L.sup a b) c))
+      (L.sup_le b c (L.sup (L.sup a b) c)
+        (L.le_trans b (L.sup a b) (L.sup (L.sup a b) c)
+          (L.le_sup_right a b) (L.le_sup_left (L.sup a b) c))
+        (L.le_sup_right (L.sup a b) c)))
+
 -- The naturals are partially ordered by `Nat.le`.
 instance NatPartialOrder : PartialOrder Nat :=
   PartialOrder.mk Nat Nat.le Nat.le_refl Nat.le_trans Nat.le_antisymm
