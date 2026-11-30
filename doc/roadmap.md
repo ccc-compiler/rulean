@@ -275,8 +275,13 @@ mathlib 級系統，需要依序補上什麼。
       `Perm` 的自反、插入與 append 相容性都能由 `count_append` 直接證出；在此
       之上以 `Quot.lift` / `Quot.lift₂` 定義 `Multiset.count`、`cons`、`append`，
       其 well-definedness 即代表元無關性，並以 Bool multiset 驗證計算結果。
-      驗收：`examples/multiset.lean`。後續可用 `Quot.ind` 推導一般 multiset
-      定律（如 append 交換律），並補上 membership。
+      驗收：`examples/multiset.lean`；並以兩層 `Quot.ind` 證出 `append_comm`。
+    - **v0.64：Multiset laws**——✅ `List.append_assoc` 與 `Perm.of_eq` /
+      `Perm.append_assoc`；Multiset 的 `count_empty`、`count_cons`、
+      `count_append`、`cons_eq_append_singleton`、`append_assoc`，皆以
+      `Quot.ind` 把代表元層的等式提升到商上。尚未完成：membership
+      （需以出現次數為正定義，並補 Nat 正性引理）與更完整的代數定律。
+      驗收：`examples/multiset.lean`。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
     的假設逐步降級為定理，剩餘的公理明確列出）。

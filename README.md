@@ -195,7 +195,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   occurrence counting from a Boolean equality test, `Perm` as count-equality
   with reflexivity, insertion, and append congruence, and lifted `count`,
   `cons`, and `append` operations whose well-definedness is representative
-  independence; concrete Bool multiset computations
+  independence; count laws (empty/cons/append), `cons` as singleton append,
+  and append commutativity and associativity; concrete Bool computations
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)
 - `examples/ftc.lean` — the Fundamental Theorem of Calculus

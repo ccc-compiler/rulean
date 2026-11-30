@@ -276,3 +276,115 @@ theorem Multiset.append_comm {α : Type} (eqb : α → α → Bool)
             (List.Perm.append_comm eqb l m))
         t)
     s
+
+-- v0.64: multiset laws
+
+theorem List.append_assoc {α : Type} (l m n : List α) :
+    Eq (List α) (List.append (List.append l m) n)
+      (List.append l (List.append m n)) := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih => rw [ih]; rfl
+
+-- Equal lists are permutations (for any equality test).
+theorem List.Perm.of_eq {α : Type} (eqb : α → α → Bool)
+    (l m : List α) (h : Eq (List α) l m) :
+    List.Perm eqb l m :=
+  fun x =>
+    congrArg (List α) Nat (fun l => List.count eqb x l) l m h
+
+theorem List.Perm.append_assoc {α : Type} (eqb : α → α → Bool)
+    (l m n : List α) :
+    List.Perm eqb
+      (List.append (List.append l m) n)
+      (List.append l (List.append m n)) :=
+  List.Perm.of_eq eqb
+    (List.append (List.append l m) n)
+    (List.append l (List.append m n))
+    (List.append_assoc l m n)
+
+theorem Multiset.count_empty {α : Type} (eqb : α → α → Bool) (x : α) :
+    Eq Nat (Multiset.count eqb x (Multiset.empty eqb)) 0 := rfl
+
+theorem Multiset.count_cons {α : Type} (eqb : α → α → Bool)
+    (x y : α) (s : Multiset α eqb) :
+    Eq Nat (Multiset.count eqb x (Multiset.cons eqb y s))
+      (condNat (eqb x y)
+        (Nat.succ (Multiset.count eqb x s))
+        (Multiset.count eqb x s)) :=
+  Quot.ind (List α) (List.Perm eqb)
+    (fun a =>
+      Eq Nat (Multiset.count eqb x (Multiset.cons eqb y a))
+        (condNat (eqb x y)
+          (Nat.succ (Multiset.count eqb x a))
+          (Multiset.count eqb x a)))
+    (fun l => Eq.refl Nat (List.count eqb x (List.cons α y l)))
+    s
+
+theorem Multiset.count_append {α : Type} (eqb : α → α → Bool)
+    (x : α) (s t : Multiset α eqb) :
+    Eq Nat (Multiset.count eqb x (Multiset.append eqb s t))
+      (Nat.add (Multiset.count eqb x s) (Multiset.count eqb x t)) :=
+  Quot.ind (List α) (List.Perm eqb)
+    (fun a =>
+      Eq Nat (Multiset.count eqb x (Multiset.append eqb a t))
+        (Nat.add (Multiset.count eqb x a) (Multiset.count eqb x t)))
+    (fun l =>
+      Quot.ind (List α) (List.Perm eqb)
+        (fun b =>
+          Eq Nat (Multiset.count eqb x
+                  (Multiset.append eqb (Multiset.ofList eqb l) b))
+            (Nat.add (Multiset.count eqb x (Multiset.ofList eqb l))
+              (Multiset.count eqb x b)))
+        (fun m => List.count_append eqb x l m)
+        t)
+    s
+
+theorem Multiset.cons_eq_append_singleton {α : Type} (eqb : α → α → Bool)
+    (x : α) (s : Multiset α eqb) :
+    Eq (Multiset α eqb)
+      (Multiset.cons eqb x s)
+      (Multiset.append eqb (Multiset.singleton eqb x) s) :=
+  Quot.ind (List α) (List.Perm eqb)
+    (fun a =>
+      Eq (Multiset α eqb)
+        (Multiset.cons eqb x a)
+        (Multiset.append eqb (Multiset.singleton eqb x) a))
+    (fun l => Eq.refl (Multiset α eqb) (Multiset.ofList eqb (List.cons α x l)))
+    s
+
+theorem Multiset.append_assoc {α : Type} (eqb : α → α → Bool)
+    (s t u : Multiset α eqb) :
+    Eq (Multiset α eqb)
+      (Multiset.append eqb (Multiset.append eqb s t) u)
+      (Multiset.append eqb s (Multiset.append eqb t u)) :=
+  Quot.ind (List α) (List.Perm eqb)
+    (fun a =>
+      Eq (Multiset α eqb)
+        (Multiset.append eqb (Multiset.append eqb a t) u)
+        (Multiset.append eqb a (Multiset.append eqb t u)))
+    (fun l =>
+      Quot.ind (List α) (List.Perm eqb)
+        (fun b =>
+          Eq (Multiset α eqb)
+            (Multiset.append eqb
+              (Multiset.append eqb (Multiset.ofList eqb l) b) u)
+            (Multiset.append eqb (Multiset.ofList eqb l)
+              (Multiset.append eqb b u)))
+        (fun m =>
+          Quot.ind (List α) (List.Perm eqb)
+            (fun c =>
+              Eq (Multiset α eqb)
+                (Multiset.append eqb
+                  (Multiset.append eqb (Multiset.ofList eqb l)
+                    (Multiset.ofList eqb m)) c)
+                (Multiset.append eqb (Multiset.ofList eqb l)
+                  (Multiset.append eqb (Multiset.ofList eqb m) c)))
+            (fun n =>
+              Multiset.ofList_perm eqb
+                (List.append (List.append l m) n)
+                (List.append l (List.append m n))
+                (List.Perm.append_assoc eqb l m n))
+            u)
+        t)
+    s
