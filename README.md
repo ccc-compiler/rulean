@@ -177,7 +177,7 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
 - `examples/setlib.lean` — predicate sets, subset, union/intersection,
 - `examples/fintype.lean` — finite types as complete, duplicate-free list
   enumerations, with Bool, Unit, and `Option Unit` instances; initial list-backed
-  finite sets,
+  finite sets with proof-checked insertion,
   complement/difference, image/preimage, and pointwise extensional laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

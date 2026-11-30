@@ -45,6 +45,15 @@ def Finset.mem {α : Type} (a : α) (s : Finset α) : Prop :=
 def Finset.card {α : Type} (s : Finset α) : Nat :=
   List.length (Finset.elements s)
 
+def Finset.insert {α : Type} (a : α) (s : Finset α)
+    (notMem : Not (Finset.mem a s)) : Finset α :=
+  Subtype.mk (List α) List.Nodup
+    (List.cons α a (Finset.elements s))
+    (And.intro (Not (List.Mem a (Finset.elements s)))
+      (List.Nodup (Finset.elements s))
+      notMem
+      (Subtype.property (List α) List.Nodup s))
+
 theorem Finset.empty_not_mem {α : Type} (a : α) :
     Not (Finset.mem a (Finset.empty α)) :=
   fun h => h
@@ -58,6 +67,21 @@ theorem Finset.card_empty (α : Type) :
 
 theorem Finset.card_singleton {α : Type} (a : α) :
     Eq Nat (Finset.card (Finset.singleton a)) 1 := rfl
+
+theorem Finset.insert_mem {α : Type} (a : α) (s : Finset α)
+    (notMem : Not (Finset.mem a s)) :
+    Finset.mem a (Finset.insert a s notMem) :=
+  Or.inl (Eq α a a) (List.Mem a (Finset.elements s)) (Eq.refl α a)
+
+theorem Finset.mem_of_mem_insert {α : Type} (a x : α) (s : Finset α)
+    (notMem : Not (Finset.mem a s)) (h : Finset.mem x s) :
+    Finset.mem x (Finset.insert a s notMem) :=
+  Or.inr (Eq α x a) (List.Mem x (Finset.elements s)) h
+
+theorem Finset.card_insert {α : Type} (a : α) (s : Finset α)
+    (notMem : Not (Finset.mem a s)) :
+    Eq Nat (Finset.card (Finset.insert a s notMem))
+      (Nat.succ (Finset.card s)) := rfl
 
 def Fintype (α : Type) : Type :=
   Subtype (List α)
