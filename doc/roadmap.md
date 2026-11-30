@@ -269,8 +269,14 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.62：Finset filter laws**——補上 `List.mem_filterBool_to_pred`（`x ∈ filterBool p xs → p x = true`）、
       `List.mem_filterBool_of_mem_and_pred`（backward 方向）以及 `List.mem_filterBool_iff`（完整雙向刻畫）；
       Finset 層的 `Finset.mem_filter_iff` 和 `Finset.filter_mono`（subset 單調性）。
-    - **v0.63+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
-      不能把有序 List 直接宣稱為 Multiset。
+    - **v0.63：Multiset**——✅ 以 permutation quotient（`Quot (List α) Perm`）
+      表示，不能把有序 List 直接宣稱為 Multiset。以 Bool 相等測試定義出現次數
+      `List.count`，並把 `List.Perm` 定義為「每個元素的出現次數相等」，因此
+      `Perm` 的自反、插入與 append 相容性都能由 `count_append` 直接證出；在此
+      之上以 `Quot.lift` / `Quot.lift₂` 定義 `Multiset.count`、`cons`、`append`，
+      其 well-definedness 即代表元無關性，並以 Bool multiset 驗證計算結果。
+      驗收：`examples/multiset.lean`。後續可用 `Quot.ind` 推導一般 multiset
+      定律（如 append 交換律），並補上 membership。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
     的假設逐步降級為定理，剩餘的公理明確列出）。

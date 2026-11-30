@@ -191,6 +191,11 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   its input; membership iff (`x ∈ filter p s ↔ x ∈ s ∧ p x = true`) and
   monotonicity (`s ⊆ t → filter p s ⊆ filter p t`);
   disjoint union with membership and cardinality laws
+- `examples/multiset.lean` — multisets as the quotient of lists by permutation:
+  occurrence counting from a Boolean equality test, `Perm` as count-equality
+  with reflexivity, insertion, and append congruence, and lifted `count`,
+  `cons`, and `append` operations whose well-definedness is representative
+  independence; concrete Bool multiset computations
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)
 - `examples/ftc.lean` — the Fundamental Theorem of Calculus
