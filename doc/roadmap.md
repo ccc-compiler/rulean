@@ -224,11 +224,11 @@ mathlib 級系統，需要依序補上什麼。
     集合等式目前表達為逐點 `Iff`。尚未完成：
     `Finset`/`Multiset` 的集合基礎已具備。v30 開始定義 `Fintype` 枚舉與
     `card`，並計算 Bool 的基數；Bool 枚舉的無重複性已獨立證明，但尚未
-    完整性與無重複性都已對 Bool 獨立證明，尚未封裝為 `Fintype` 欄位
-    （proof-valued dependent structure recursor 有核心型別錯誤）。Bool 的
-    `rec` / `recType` 已成為核心歸納型別消去子；`match` 尚不支援 dependent
-    motive。
-    仍沒有 `Finset`/`Multiset`/通用 `Card`。
+    `Fintype α` 現已用 `Subtype` 封裝無重複列舉與完整性；Bool 為首個實例，
+    並可計算基數 2。直接使用自訂 structure 封裝 dependent proof 欄位會撞到
+    recursor 核心型別錯誤，因此目前以 Subtype 表示。Bool 的 `rec` / `recType`
+    已成為核心歸納型別消去子；`match` 尚不支援 dependent motive。仍沒有
+    `Finset`/`Multiset`/通用 `Card`。
     驗收：`examples/setlib.lean`、`examples/fintype.lean`。
 13. **v30：分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`

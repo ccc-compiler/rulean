@@ -1,7 +1,6 @@
--- A first finite-type interface: a type paired with an enumeration.
--- This first step bundles an enumeration and computes its length. The
--- the completeness and duplicate-free proofs are kept as separate theorems
--- until proof-valued dependent fields can be packaged safely in Fintype.
+-- Finite types are duplicate-free list enumerations with a proof that every
+-- element occurs. Packaging this as a Subtype avoids the broken generic
+-- structure recursor for a dependent proof field.
 
 def List.length {α : Type} (xs : List α) : Nat :=
   match xs with
@@ -18,12 +17,37 @@ def List.Nodup {α : Type} (xs : List α) : Prop :=
   | nil => True
   | cons x ys => And (Not (List.Mem x ys)) (List.Nodup ys)
 
-structure Fintype (α : Type) where {
-  elements : List α
+structure Subtype (α : Type) (p : α → Prop) where {
+  val : α,
+  property : p val
 }
 
+def Fintype (α : Type) : Type :=
+  Subtype (List α)
+    (fun xs => And (List.Nodup xs) ((x : α) → List.Mem x xs))
+
+def Fintype.elements {α : Type} (F : Fintype α) : List α :=
+  Subtype.val (List α)
+    (fun xs => And (List.Nodup xs) ((x : α) → List.Mem x xs)) F
+
+def Fintype.valid {α : Type} (F : Fintype α) :
+    And (List.Nodup (Fintype.elements F))
+      ((x : α) → List.Mem x (Fintype.elements F)) :=
+  Subtype.property (List α)
+    (fun xs => And (List.Nodup xs) ((x : α) → List.Mem x xs)) F
+
+def Fintype.nodup {α : Type} (F : Fintype α) :
+    List.Nodup (Fintype.elements F) :=
+  And.left (List.Nodup (Fintype.elements F))
+    ((x : α) → List.Mem x (Fintype.elements F)) (Fintype.valid F)
+
+def Fintype.complete {α : Type} (F : Fintype α) (x : α) :
+    List.Mem x (Fintype.elements F) :=
+  And.right (List.Nodup (Fintype.elements F))
+    ((x : α) → List.Mem x (Fintype.elements F)) (Fintype.valid F) x
+
 def Fintype.card {α : Type} (F : Fintype α) : Nat :=
-  List.length F.elements
+  List.length (Fintype.elements F)
 
 def Bool.elements : List Bool :=
   List.cons Bool Bool.true (List.cons Bool Bool.false (List.nil Bool))
@@ -61,7 +85,12 @@ theorem Bool.elements_complete (b : Bool) : List.Mem b Bool.elements :=
         (Eq.refl Bool Bool.false))
 
 instance BoolFintype : Fintype Bool :=
-  Fintype.mk Bool Bool.elements
+  Subtype.mk (List Bool)
+    (fun xs => And (List.Nodup xs) ((b : Bool) → List.Mem b xs))
+    Bool.elements
+    (And.intro (List.Nodup Bool.elements)
+      ((b : Bool) → List.Mem b Bool.elements)
+      Bool.elements_nodup Bool.elements_complete)
 
 #eval Fintype.card BoolFintype
 #eval Bool.toNat Bool.true
