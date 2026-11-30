@@ -242,11 +242,16 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.48：injective map membership reflection**——已補上反向定理及雙向刻畫。
     - **v0.49：Finset image**——已用 injective map 保持無重複，並證 image membership
       刻畫與基數不變。
-    - **v0.50：Fintype/Finset bridge**——將完整枚舉轉成 Finset，證其基數等於
-      `Fintype.card`；一般化前先確保有限型實例不重複選取。
-    - **v0.51+：一般 union/filter 與 Multiset**——先實作可用的 equality decision
-      介面，再處理去重；Multiset 需用 permutation quotient 表示，不能把有序 List
-      直接宣稱為 Multiset。
+    - **v0.50：Fintype/Finset bridge**——已把完整枚舉轉成 Finset，證其所有元素
+      都在其中且基數等於該 Fintype 列舉的長度。
+    - **v0.51：DecidableEq foundation**——補齊可運算的相等判定介面，先提供 Bool、
+      Unit、Option 的實例與基本 soundness/completeness 定理。
+    - **v0.52：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
+      交換/結合律（以逐點等價表達）和對 subset 的單調性。
+    - **v0.53：Finset filter**——定義 predicate filter，證 membership 與 subset
+      定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。
+    - **v0.54+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+      不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
     的假設逐步降級為定理，剩餘的公理明確列出）。

@@ -355,8 +355,22 @@ def Fintype.complete {α : Type} (F : Fintype α) (x : α) :
   And.right (List.Nodup (Fintype.elements F))
     ((x : α) → List.Mem x (Fintype.elements F)) (Fintype.valid F) x
 
-def Fintype.card (α : Type) {F : Fintype α} : Nat :=
+def Fintype.cardOf {α : Type} (F : Fintype α) : Nat :=
   List.length (Fintype.elements F)
+
+def Fintype.card (α : Type) {F : Fintype α} : Nat :=
+  Fintype.cardOf F
+
+def Fintype.toFinset {α : Type} (F : Fintype α) : Finset α :=
+  Subtype.mk (List α) List.Nodup
+    (Fintype.elements F) (Fintype.nodup F)
+
+theorem Fintype.mem_toFinset {α : Type} (F : Fintype α) (x : α) :
+    Finset.mem x (Fintype.toFinset F) :=
+  Fintype.complete F x
+
+theorem Fintype.toFinset_card {α : Type} (F : Fintype α) :
+    Eq Nat (Finset.card (Fintype.toFinset F)) (Fintype.cardOf F) := rfl
 
 def Bool.elements : List Bool :=
   List.cons Bool Bool.true (List.cons Bool Bool.false (List.nil Bool))
