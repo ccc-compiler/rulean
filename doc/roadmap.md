@@ -257,11 +257,12 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.56：Finset union construction**——以 list dedup 建立帶有 Nodup 證明的
       Finset union，並以 Bool 的基數等式驗證相同元素不重複計數。先前的失敗來自
       對隱含 α 的錯誤顯式傳參，並非 Subtype 投影限制。
-    - **v0.57：Finset union laws**——證 membership 雙向刻畫、
-      交換/結合律（以逐點等價表達）和對 subset 的單調性。
-    - **v0.58：Finset filter**——定義 predicate filter，證 membership 與 subset
+    - **v0.57：Finset union laws I**——證 membership 雙向刻畫、交換律（以逐點等價
+      表達）和對 subset 的單調性。
+    - **v0.58：Finset union associativity**——證聯集結合律的逐點 membership 等價。
+    - **v0.59：Finset filter**——定義 predicate filter，證 membership 與 subset
       定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。
-    - **v0.59+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+    - **v0.60+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
       不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`

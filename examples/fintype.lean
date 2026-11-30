@@ -488,6 +488,154 @@ theorem List.mem_decidable {α : Type} (D : DecidableEq α) (x : α)
     Or (List.Mem x xs) (Not (List.Mem x xs)) :=
   Decidable.complete (List.Mem x xs) (List.decMem D x xs)
 
+theorem List.mem_dedupStep_iff {α : Type} (a x : α) (ys : List α)
+    (d : Decidable (List.Mem a ys)) :
+    Iff (List.Mem x (List.dedupStep a ys d))
+      (List.Mem x (List.cons α a ys)) :=
+  Decidable.rec (List.Mem a ys)
+    (fun d => Iff
+      (List.Mem x (List.dedupStep a ys d))
+      (List.Mem x (List.cons α a ys)))
+    (fun ha => Iff.intro
+      (List.Mem x ys)
+      (List.Mem x (List.cons α a ys))
+      (fun hx => Or.inr (Eq α x a) (List.Mem x ys) hx)
+      (fun hx => Or.elim (Eq α x a) (List.Mem x ys)
+        (List.Mem x ys) hx
+        (fun hxa => Eq.rec α (fun z => List.Mem z ys)
+          a x ha (Eq.symm α x a hxa))
+        (fun htail => htail)))
+    (fun hn => Iff.intro
+      (List.Mem x (List.cons α a ys))
+      (List.Mem x (List.cons α a ys))
+      (fun hx => hx)
+      (fun hx => hx))
+    d
+
+theorem List.mem_dedup_iff {α : Type} (D : DecidableEq α) (x : α)
+    (xs : List α) :
+    Iff (List.Mem x (List.dedup D xs)) (List.Mem x xs) := by
+  induction xs with
+  | nil => exact Iff.intro (List.Mem x (List.nil α))
+      (List.Mem x (List.nil α)) (fun h => h) (fun h => h)
+  | cons a tail ih =>
+      exact Iff.intro
+        (List.Mem x (List.dedup D (List.cons α a tail)))
+        (List.Mem x (List.cons α a tail))
+        (fun hx =>
+          Or.elim (Eq α x a) (List.Mem x (List.dedup D tail))
+            (List.Mem x (List.cons α a tail))
+            (Iff.mp
+              (List.Mem x (List.dedupStep a (List.dedup D tail)
+                (List.decMem D a (List.dedup D tail))))
+              (List.Mem x (List.cons α a (List.dedup D tail)))
+              (List.mem_dedupStep_iff a x (List.dedup D tail)
+                (List.decMem D a (List.dedup D tail))) hx)
+            (fun hxa => Or.inl (Eq α x a) (List.Mem x tail) hxa)
+            (fun htail => Or.inr (Eq α x a) (List.Mem x tail)
+              (Iff.mp (List.Mem x (List.dedup D tail))
+                (List.Mem x tail) ih htail)))
+        (fun hx =>
+          Or.elim (Eq α x a) (List.Mem x tail)
+            (List.Mem x (List.dedup D (List.cons α a tail))) hx
+            (fun hxa => Iff.mpr
+              (List.Mem x (List.dedupStep a (List.dedup D tail)
+                (List.decMem D a (List.dedup D tail))))
+              (List.Mem x (List.cons α a (List.dedup D tail)))
+              (List.mem_dedupStep_iff a x (List.dedup D tail)
+                (List.decMem D a (List.dedup D tail)))
+              (Or.inl (Eq α x a) (List.Mem x (List.dedup D tail)) hxa))
+            (fun htail => Iff.mpr
+              (List.Mem x (List.dedupStep a (List.dedup D tail)
+                (List.decMem D a (List.dedup D tail))))
+              (List.Mem x (List.cons α a (List.dedup D tail)))
+              (List.mem_dedupStep_iff a x (List.dedup D tail)
+                (List.decMem D a (List.dedup D tail)))
+              (Or.inr (Eq α x a) (List.Mem x (List.dedup D tail))
+                (Iff.mpr (List.Mem x (List.dedup D tail))
+                  (List.Mem x tail) ih htail))))
+
+theorem Finset.mem_union_iff {α : Type} (D : DecidableEq α)
+    (x : α) (s t : Finset α) :
+    Iff (Finset.mem x (Finset.union D s t))
+      (Or (Finset.mem x s) (Finset.mem x t)) :=
+  Iff.intro
+    (Finset.mem x (Finset.union D s t))
+    (Or (Finset.mem x s) (Finset.mem x t))
+    (fun hx =>
+      Iff.mp
+        (List.Mem x (List.append (Finset.elements s) (Finset.elements t)))
+        (Or (List.Mem x (Finset.elements s))
+          (List.Mem x (Finset.elements t)))
+        (List.mem_append x (Finset.elements s) (Finset.elements t))
+        (Iff.mp
+          (List.Mem x (List.dedup D
+            (List.append (Finset.elements s) (Finset.elements t))))
+          (List.Mem x (List.append (Finset.elements s) (Finset.elements t)))
+          (List.mem_dedup_iff D x
+            (List.append (Finset.elements s) (Finset.elements t))) hx))
+    (fun hx =>
+      Iff.mpr
+        (List.Mem x (List.dedup D
+          (List.append (Finset.elements s) (Finset.elements t))))
+        (List.Mem x (List.append (Finset.elements s) (Finset.elements t)))
+        (List.mem_dedup_iff D x
+          (List.append (Finset.elements s) (Finset.elements t)))
+        (Iff.mpr
+          (List.Mem x (List.append (Finset.elements s) (Finset.elements t)))
+          (Or (List.Mem x (Finset.elements s))
+            (List.Mem x (Finset.elements t)))
+          (List.mem_append x (Finset.elements s) (Finset.elements t)) hx))
+
+theorem Finset.union_mono {α : Type} (D : DecidableEq α)
+    (s s' t t' : Finset α) (hs : Finset.subset s s')
+    (ht : Finset.subset t t') :
+    Finset.subset (Finset.union D s t) (Finset.union D s' t') :=
+  fun x hx =>
+    Iff.mpr
+      (Finset.mem x (Finset.union D s' t'))
+      (Or (Finset.mem x s') (Finset.mem x t'))
+      (Finset.mem_union_iff D x s' t')
+      (Or.elim (Finset.mem x s) (Finset.mem x t)
+        (Or (Finset.mem x s') (Finset.mem x t'))
+        (Iff.mp (Finset.mem x (Finset.union D s t))
+          (Or (Finset.mem x s) (Finset.mem x t))
+          (Finset.mem_union_iff D x s t) hx)
+        (fun hxs => Or.inl (Finset.mem x s') (Finset.mem x t') (hs x hxs))
+        (fun hxt => Or.inr (Finset.mem x s') (Finset.mem x t') (ht x hxt)))
+
+theorem Finset.union_comm_mem {α : Type} (D : DecidableEq α)
+    (x : α) (s t : Finset α) :
+    Iff (Finset.mem x (Finset.union D s t))
+      (Finset.mem x (Finset.union D t s)) :=
+  Iff.intro
+    (Finset.mem x (Finset.union D s t))
+    (Finset.mem x (Finset.union D t s))
+    (fun h =>
+      Iff.mpr
+        (Finset.mem x (Finset.union D t s))
+        (Or (Finset.mem x t) (Finset.mem x s))
+        (Finset.mem_union_iff D x t s)
+        (Or.elim (Finset.mem x s) (Finset.mem x t)
+          (Or (Finset.mem x t) (Finset.mem x s))
+          (Iff.mp (Finset.mem x (Finset.union D s t))
+            (Or (Finset.mem x s) (Finset.mem x t))
+            (Finset.mem_union_iff D x s t) h)
+          (fun hs => Or.inr (Finset.mem x t) (Finset.mem x s) hs)
+          (fun ht => Or.inl (Finset.mem x t) (Finset.mem x s) ht)))
+    (fun h =>
+      Iff.mpr
+        (Finset.mem x (Finset.union D s t))
+        (Or (Finset.mem x s) (Finset.mem x t))
+        (Finset.mem_union_iff D x s t)
+        (Or.elim (Finset.mem x t) (Finset.mem x s)
+          (Or (Finset.mem x s) (Finset.mem x t))
+          (Iff.mp (Finset.mem x (Finset.union D t s))
+            (Or (Finset.mem x t) (Finset.mem x s))
+            (Finset.mem_union_iff D x t s) h)
+          (fun ht => Or.inr (Finset.mem x s) (Finset.mem x t) ht)
+          (fun hs => Or.inl (Finset.mem x s) (Finset.mem x t) hs)))
+
 def Bool.decEq (a b : Bool) : Decidable (Eq Bool a b) :=
   Bool.recType (fun a => (b : Bool) → Decidable (Eq Bool a b))
     (fun b => Bool.recType (fun b => Decidable (Eq Bool Bool.true b))
