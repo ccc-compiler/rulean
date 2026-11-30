@@ -218,6 +218,48 @@ structure LinearOrder (α : Type) where {
   le_total : (a b : α) → Or (le a b) (le b a)
 }
 
+-- A lattice carries greatest lower bounds and least upper bounds for pairs.
+-- The order laws are stored with the structure because `extends` is not yet
+-- part of the language.
+structure Lattice (α : Type) where {
+  le : α → α → Prop,
+  le_refl : (a : α) → le a a,
+  le_trans : (a b c : α) → le a b → le b c → le a c,
+  le_antisymm : (a b : α) → le a b → le b a → Eq α a b,
+  inf : α → α → α,
+  sup : α → α → α,
+  inf_le_left : (a b : α) → le (inf a b) a,
+  inf_le_right : (a b : α) → le (inf a b) b,
+  le_inf : (a b c : α) → le a b → le a c → le a (inf b c),
+  le_sup_left : (a b : α) → le a (sup a b),
+  le_sup_right : (a b : α) → le b (sup a b),
+  sup_le : (a b c : α) → le a c → le b c → le (sup a b) c
+}
+
+theorem Lattice.inf_comm {α : Type} {L : Lattice α} (a b : α) :
+    Eq α (L.inf a b) (L.inf b a) :=
+  L.le_antisymm (L.inf a b) (L.inf b a)
+    (L.le_inf (L.inf a b) b a (L.inf_le_right a b) (L.inf_le_left a b))
+    (L.le_inf (L.inf b a) a b (L.inf_le_right b a) (L.inf_le_left b a))
+
+theorem Lattice.sup_comm {α : Type} {L : Lattice α} (a b : α) :
+    Eq α (L.sup a b) (L.sup b a) :=
+  L.le_antisymm (L.sup a b) (L.sup b a)
+    (L.sup_le a b (L.sup b a) (L.le_sup_right b a) (L.le_sup_left b a))
+    (L.sup_le b a (L.sup a b) (L.le_sup_right a b) (L.le_sup_left a b))
+
+theorem Lattice.inf_sup_left {α : Type} {L : Lattice α} (a b : α) :
+    Eq α (L.inf a (L.sup a b)) a :=
+  L.le_antisymm (L.inf a (L.sup a b)) a
+    (L.inf_le_left a (L.sup a b))
+    (L.le_inf a a (L.sup a b) (L.le_refl a) (L.le_sup_left a b))
+
+theorem Lattice.sup_inf_left {α : Type} {L : Lattice α} (a b : α) :
+    Eq α (L.sup a (L.inf a b)) a :=
+  L.le_antisymm (L.sup a (L.inf a b)) a
+    (L.sup_le a (L.inf a b) a (L.le_refl a) (L.inf_le_left a b))
+    (L.le_sup_left a (L.inf a b))
+
 -- The naturals are partially ordered by `Nat.le`.
 instance NatPartialOrder : PartialOrder Nat :=
   PartialOrder.mk Nat Nat.le Nat.le_refl Nat.le_trans Nat.le_antisymm
