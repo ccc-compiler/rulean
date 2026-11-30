@@ -188,7 +188,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   `Finset.union` combines lists while removing shared elements, with membership,
   monotonicity, commutativity, associativity, and subset laws;
   Bool-predicate `Finset.filter` preserves duplicate-freedom and is a subset of
-  its input;
+  its input; membership iff (`x ∈ filter p s ↔ x ∈ s ∧ p x = true`) and
+  monotonicity (`s ⊆ t → filter p s ⊆ filter p t`);
   disjoint union with membership and cardinality laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

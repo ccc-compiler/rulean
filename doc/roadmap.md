@@ -266,7 +266,10 @@ mathlib 級系統，需要依序補上什麼。
       Nodup 保持，建立 Finset filter，並驗證 Bool true-only 的基數。
     - **v0.61：Finset filter subset**——證任意 Bool-predicate filter 都包含於來源
       Finset，並驗證 Bool true-only 的 membership 與基數。
-    - **v0.62+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+    - **v0.62：Finset filter laws**——補上 `List.mem_filterBool_to_pred`（`x ∈ filterBool p xs → p x = true`）、
+      `List.mem_filterBool_of_mem_and_pred`（backward 方向）以及 `List.mem_filterBool_iff`（完整雙向刻畫）；
+      Finset 層的 `Finset.mem_filter_iff` 和 `Finset.filter_mono`（subset 單調性）。
+    - **v0.63+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
       不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`

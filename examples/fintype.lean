@@ -529,6 +529,122 @@ theorem Finset.filter_subset {α : Type} (p : α → Bool)
     (s : Finset α) : Finset.subset (Finset.filter p s) s :=
   fun x hx => List.mem_filterBool_subset p x (Finset.elements s) hx
 
+-- v0.62: filter membership iff and monotonicity
+
+-- Forward: x ∈ filterBool p xs → p x = true
+-- (Bool.rec order: true branch first, false branch second)
+theorem List.mem_filterBool_to_pred {α : Type} (p : α → Bool)
+    (x : α) (xs : List α) :
+    List.Mem x (List.filterBool p xs) → Eq Bool (p x) Bool.true := by
+  induction xs with
+  | nil => exact fun h => False.elim _ h
+  | cons a tail ih =>
+      -- filterBool (cons a tail) = filterStep a (filterBool tail) (p a)
+      -- Bool.rec motive true_branch false_branch (p a)
+      -- true branch (p a = true): filterStep ... true = cons a (filterBool tail)
+      --   membership: x=a ∨ x ∈ filterBool tail
+      -- false branch (p a = false): filterStep ... false = filterBool tail
+      --   membership: x ∈ filterBool tail → ih
+      exact fun hx =>
+        Bool.rec
+          (fun b =>
+            Eq Bool b (p a) →
+            List.Mem x (List.filterStep a (List.filterBool p tail) b) →
+            Eq Bool (p x) Bool.true)
+          -- TRUE branch: b=true, heq : true = p a, htrue : x ∈ cons a (filterBool tail)
+          (fun heqT htrue =>
+            Or.elim (Eq α x a) (List.Mem x (List.filterBool p tail))
+              (Eq Bool (p x) Bool.true) htrue
+              (fun hxa =>
+                Eq.trans Bool (p x) (p a) Bool.true
+                  (congrArg α Bool p x a hxa)
+                  (Eq.symm Bool Bool.true (p a) heqT))
+              (fun htailMem => ih htailMem))
+          -- FALSE branch: b=false, _heqF : false = p a, hfalse : x ∈ filterBool tail
+          (fun _heqF hfalse => ih hfalse)
+          (p a) (Eq.refl Bool (p a)) hx
+
+-- Backward: (x ∈ xs ∧ p x = true) → x ∈ filterBool p xs
+theorem List.mem_filterBool_of_mem_and_pred {α : Type} (p : α → Bool)
+    (x : α) (xs : List α) :
+    And (List.Mem x xs) (Eq Bool (p x) Bool.true) →
+      List.Mem x (List.filterBool p xs) := by
+  induction xs with
+  | nil => exact fun h => False.elim _ (And.left _ _ h)
+  | cons a tail ih =>
+      exact fun hboth =>
+        Bool.rec
+          (fun b =>
+            Eq Bool b (p a) →
+            And (List.Mem x (List.cons α a tail)) (Eq Bool (p x) Bool.true) →
+            List.Mem x (List.filterStep a (List.filterBool p tail) b))
+          -- TRUE branch (b=true): result = cons a (filterBool tail), show x ∈ it
+          (fun _heqT hb =>
+            Or.elim (Eq α x a) (List.Mem x tail)
+              (List.Mem x (List.filterStep a (List.filterBool p tail) Bool.true))
+              (And.left (List.Mem x (List.cons α a tail)) (Eq Bool (p x) Bool.true) hb)
+              (fun hxa => Or.inl (Eq α x a) (List.Mem x (List.filterBool p tail)) hxa)
+              (fun ht =>
+                Or.inr (Eq α x a) (List.Mem x (List.filterBool p tail))
+                  (ih (And.intro (List.Mem x tail) (Eq Bool (p x) Bool.true)
+                    ht
+                    (And.right (List.Mem x (List.cons α a tail))
+                      (Eq Bool (p x) Bool.true) hb)))))
+          -- FALSE branch (b=false): result = filterBool tail, show x ∈ it
+          -- x ∈ cons a tail and p x = true; if x=a then p x = p a = false, contradiction
+          (fun heqF hb =>
+            ih (And.intro (List.Mem x tail) (Eq Bool (p x) Bool.true)
+              (Or.elim (Eq α x a) (List.Mem x tail) (List.Mem x tail)
+                (And.left (List.Mem x (List.cons α a tail)) (Eq Bool (p x) Bool.true) hb)
+                (fun hxa =>
+                  False.elim (List.Mem x tail)
+                    (Bool.false_ne_true
+                      (Eq.trans Bool Bool.false (p x) Bool.true
+                        (Eq.trans Bool Bool.false (p a) (p x)
+                          heqF
+                          (congrArg α Bool p a x (Eq.symm α x a hxa)))
+                        (And.right (List.Mem x (List.cons α a tail))
+                          (Eq Bool (p x) Bool.true) hb))))
+                (fun ht => ht))
+              (And.right (List.Mem x (List.cons α a tail)) (Eq Bool (p x) Bool.true) hb)))
+          (p a) (Eq.refl Bool (p a)) hboth
+
+theorem List.mem_filterBool_iff {α : Type} (p : α → Bool)
+    (x : α) (xs : List α) :
+    Iff (List.Mem x (List.filterBool p xs))
+      (And (List.Mem x xs) (Eq Bool (p x) Bool.true)) :=
+  Iff.intro
+    (List.Mem x (List.filterBool p xs))
+    (And (List.Mem x xs) (Eq Bool (p x) Bool.true))
+    (fun hx =>
+      And.intro (List.Mem x xs) (Eq Bool (p x) Bool.true)
+        (List.mem_filterBool_subset p x xs hx)
+        (List.mem_filterBool_to_pred p x xs hx))
+    (List.mem_filterBool_of_mem_and_pred p x xs)
+
+theorem Finset.mem_filter_iff {α : Type} (p : α → Bool)
+    (x : α) (s : Finset α) :
+    Iff (Finset.mem x (Finset.filter p s))
+      (And (Finset.mem x s) (Eq Bool (p x) Bool.true)) :=
+  List.mem_filterBool_iff p x (Finset.elements s)
+
+theorem Finset.filter_mono {α : Type} (p : α → Bool)
+    (s t : Finset α) (h : Finset.subset s t) :
+    Finset.subset (Finset.filter p s) (Finset.filter p t) :=
+  fun x hx =>
+    Iff.mpr (Finset.mem x (Finset.filter p t))
+      (And (Finset.mem x t) (Eq Bool (p x) Bool.true))
+      (Finset.mem_filter_iff p x t)
+      (And.intro (Finset.mem x t) (Eq Bool (p x) Bool.true)
+        (h x (And.left (Finset.mem x s) (Eq Bool (p x) Bool.true)
+          (Iff.mp (Finset.mem x (Finset.filter p s))
+            (And (Finset.mem x s) (Eq Bool (p x) Bool.true))
+            (Finset.mem_filter_iff p x s) hx)))
+        (And.right (Finset.mem x s) (Eq Bool (p x) Bool.true)
+          (Iff.mp (Finset.mem x (Finset.filter p s))
+            (And (Finset.mem x s) (Eq Bool (p x) Bool.true))
+            (Finset.mem_filter_iff p x s) hx)))
+
 def Finset.decMem {α : Type} (D : DecidableEq α) (x : α)
     (s : Finset α) : Decidable (Finset.mem x s) :=
   List.decMem D x (Finset.elements s)
