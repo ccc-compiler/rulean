@@ -1,11 +1,7 @@
 -- A first finite-type interface: a type paired with an enumeration.
 -- This first step bundles an enumeration and computes its length. The
--- duplicate-free proof is kept as a theorem until proof-valued fields can
--- safely be packaged in Fintype.
-
-structure Fintype (α : Type) where {
-  elements : List α
-}
+-- the completeness and duplicate-free proofs are kept as separate theorems
+-- until proof-valued dependent fields can be packaged safely in Fintype.
 
 def List.length {α : Type} (xs : List α) : Nat :=
   match xs with
@@ -21,6 +17,10 @@ def List.Nodup {α : Type} (xs : List α) : Prop :=
   match xs with
   | nil => True
   | cons x ys => And (Not (List.Mem x ys)) (List.Nodup ys)
+
+structure Fintype (α : Type) where {
+  elements : List α
+}
 
 def Fintype.card {α : Type} (F : Fintype α) : Nat :=
   List.length F.elements
@@ -50,7 +50,18 @@ theorem Bool.elements_nodup : List.Nodup Bool.elements :=
       (fun hf => hf)
       (fun p hp => hp))
 
-instance BoolFintype : Fintype Bool := Fintype.mk Bool Bool.elements
+theorem Bool.elements_complete (b : Bool) : List.Mem b Bool.elements :=
+  by induction b with
+  | true => exact Or.inl (Eq Bool Bool.true Bool.true)
+      (List.Mem Bool.true (List.cons Bool Bool.false (List.nil Bool)))
+      (Eq.refl Bool Bool.true)
+  | false => exact Or.inr (Eq Bool Bool.false Bool.true)
+      (List.Mem Bool.false (List.cons Bool Bool.false (List.nil Bool)))
+      (Or.inl (Eq Bool Bool.false Bool.false) False
+        (Eq.refl Bool Bool.false))
+
+instance BoolFintype : Fintype Bool :=
+  Fintype.mk Bool Bool.elements
 
 #eval Fintype.card BoolFintype
 #eval Bool.toNat Bool.true
