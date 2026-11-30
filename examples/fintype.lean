@@ -636,6 +636,46 @@ theorem Finset.union_comm_mem {α : Type} (D : DecidableEq α)
           (fun ht => Or.inr (Finset.mem x s) (Finset.mem x t) ht)
           (fun hs => Or.inl (Finset.mem x s) (Finset.mem x t) hs)))
 
+theorem Finset.subset_union_left {α : Type} (D : DecidableEq α)
+    (s t : Finset α) : Finset.subset s (Finset.union D s t) :=
+  fun x hx => Iff.mpr (Finset.mem x (Finset.union D s t))
+    (Or (Finset.mem x s) (Finset.mem x t))
+    (Finset.mem_union_iff D x s t)
+    (Or.inl (Finset.mem x s) (Finset.mem x t) hx)
+
+theorem Finset.subset_union_right {α : Type} (D : DecidableEq α)
+    (s t : Finset α) : Finset.subset t (Finset.union D s t) :=
+  fun x ht => Iff.mpr (Finset.mem x (Finset.union D s t))
+    (Or (Finset.mem x s) (Finset.mem x t))
+    (Finset.mem_union_iff D x s t)
+    (Or.inr (Finset.mem x s) (Finset.mem x t) ht)
+
+theorem Finset.union_subset_iff {α : Type} (D : DecidableEq α)
+    (s t u : Finset α) :
+    Iff (Finset.subset (Finset.union D s t) u)
+      (And (Finset.subset s u) (Finset.subset t u)) :=
+  Iff.intro
+    (Finset.subset (Finset.union D s t) u)
+    (And (Finset.subset s u) (Finset.subset t u))
+    (fun h => And.intro (Finset.subset s u) (Finset.subset t u)
+      (fun x hx => h x
+        (Iff.mpr (Finset.mem x (Finset.union D s t))
+          (Or (Finset.mem x s) (Finset.mem x t))
+          (Finset.mem_union_iff D x s t)
+          (Or.inl (Finset.mem x s) (Finset.mem x t) hx)))
+      (fun x ht => h x
+        (Iff.mpr (Finset.mem x (Finset.union D s t))
+          (Or (Finset.mem x s) (Finset.mem x t))
+          (Finset.mem_union_iff D x s t)
+          (Or.inr (Finset.mem x s) (Finset.mem x t) ht))))
+    (fun h x hx =>
+      Or.elim (Finset.mem x s) (Finset.mem x t) (Finset.mem x u)
+        (Iff.mp (Finset.mem x (Finset.union D s t))
+          (Or (Finset.mem x s) (Finset.mem x t))
+          (Finset.mem_union_iff D x s t) hx)
+        (And.left (Finset.subset s u) (Finset.subset t u) h x)
+        (And.right (Finset.subset s u) (Finset.subset t u) h x))
+
 def Bool.decEq (a b : Bool) : Decidable (Eq Bool a b) :=
   Bool.recType (fun a => (b : Bool) → Decidable (Eq Bool a b))
     (fun b => Bool.recType (fun b => Decidable (Eq Bool Bool.true b))

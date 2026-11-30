@@ -185,7 +185,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   `DecidableEq` instances for Bool, Unit, and `Option Unit`, plus decidable list
   and finite-set membership, with decidable propositions convertible to Bool;
   list deduplication by `DecidableEq` preserves `Nodup` and removes duplicates;
-  `Finset.union` combines lists while removing shared elements;
+  `Finset.union` combines lists while removing shared elements, with membership,
+  monotonicity, commutativity, and subset laws;
   disjoint union with membership and cardinality laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

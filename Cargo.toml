@@ -1,6 +1,6 @@
 [package]
 name = "rulean"
-version = "0.57.0"
+version = "0.58.0"
 edition = "2021"
 description = "A tiny, fast Lean-like dependently typed proof engine with a real kernel"
 license = "MIT"
