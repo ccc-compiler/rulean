@@ -80,6 +80,33 @@ def List.Nodup {α : Type} (xs : List α) : Prop :=
   | nil => True
   | cons x ys => And (Not (List.Mem x ys)) (List.Nodup ys)
 
+def List.Disjoint {α : Type} (xs ys : List α) : Prop :=
+  (x : α) → List.Mem x xs → Not (List.Mem x ys)
+
+theorem List.nodup_append {α : Type} (xs ys : List α) :
+    List.Nodup xs → List.Nodup ys → List.Disjoint xs ys →
+      List.Nodup (List.append xs ys) := by
+  induction xs with
+  | nil => exact fun hx hy hdisj => hy
+  | cons a tail ih =>
+      exact fun hx hy hdisj =>
+        And.intro
+          (Not (List.Mem a (List.append tail ys)))
+          (List.Nodup (List.append tail ys))
+          (fun hmem => Or.elim
+            (List.Mem a tail) (List.Mem a ys) False
+            (Iff.mp (List.Mem a (List.append tail ys))
+              (Or (List.Mem a tail) (List.Mem a ys))
+              (List.mem_append a tail ys) hmem)
+            (And.left (Not (List.Mem a tail)) (List.Nodup tail) hx)
+            (hdisj a
+              (Or.inl (Eq α a a) (List.Mem a tail) (Eq.refl α a))))
+          (ih
+            (And.right (Not (List.Mem a tail)) (List.Nodup tail) hx)
+            hy
+            (fun x hxTail => hdisj x
+              (Or.inr (Eq α x a) (List.Mem x tail) hxTail)))
+
 structure Subtype (α : Type) (p : α → Prop) where {
   val : α,
   property : p val
