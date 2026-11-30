@@ -525,6 +525,10 @@ def Finset.filter {α : Type} (p : α → Bool) (s : Finset α) : Finset α :=
     (List.filterBool p (Finset.elements s))
     (List.nodup_filterBool p (Finset.elements s) (Finset.nodup s))
 
+theorem Finset.filter_subset {α : Type} (p : α → Bool)
+    (s : Finset α) : Finset.subset (Finset.filter p s) s :=
+  fun x hx => List.mem_filterBool_subset p x (Finset.elements s) hx
+
 def Finset.decMem {α : Type} (D : DecidableEq α) (x : α)
     (s : Finset α) : Decidable (Finset.mem x s) :=
   List.decMem D x (Finset.elements s)
@@ -1082,3 +1086,9 @@ def Bool.true_only : Finset Bool :=
 #eval Finset.card Bool.true_only
 
 theorem Bool.true_only_card : Eq Nat (Finset.card Bool.true_only) 1 := rfl
+
+theorem Bool.true_mem_true_only :
+    Finset.mem Bool.true Bool.true_only :=
+  Or.inl (Eq Bool Bool.true Bool.true)
+    (List.Mem Bool.true (List.nil Bool))
+    (Eq.refl Bool Bool.true)
