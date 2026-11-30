@@ -25,6 +25,56 @@ def List.Mem {α : Type} (x : α) (xs : List α) : Prop :=
   | nil => False
   | cons y ys => Or (Eq α x y) (List.Mem x ys)
 
+theorem List.mem_append {α : Type} (x : α) (xs ys : List α) :
+    Iff (List.Mem x (List.append xs ys))
+      (Or (List.Mem x xs) (List.Mem x ys)) := by
+  induction xs with
+  | nil =>
+      exact Iff.intro
+        (List.Mem x ys)
+        (Or (List.Mem x (List.nil α)) (List.Mem x ys))
+        (fun h => Or.inr (List.Mem x (List.nil α)) (List.Mem x ys) h)
+        (fun h => Or.elim (List.Mem x (List.nil α)) (List.Mem x ys)
+          (List.Mem x ys) h
+          (fun impossible => False.elim (List.Mem x ys) impossible)
+          (fun hy => hy))
+  | cons a tail ih =>
+      exact Iff.intro
+        (List.Mem x (List.cons α a (List.append tail ys)))
+        (Or (List.Mem x (List.cons α a tail)) (List.Mem x ys))
+        (fun h => Or.elim (Eq α x a) (List.Mem x (List.append tail ys))
+          (Or (List.Mem x (List.cons α a tail)) (List.Mem x ys)) h
+          (fun hEq => Or.inl
+            (List.Mem x (List.cons α a tail)) (List.Mem x ys)
+            (Or.inl (Eq α x a) (List.Mem x tail) hEq))
+          (fun htail => Or.elim
+            (List.Mem x tail) (List.Mem x ys)
+            (Or (List.Mem x (List.cons α a tail)) (List.Mem x ys))
+            (Iff.mp (List.Mem x (List.append tail ys))
+              (Or (List.Mem x tail) (List.Mem x ys)) ih htail)
+            (fun ht => Or.inl
+              (List.Mem x (List.cons α a tail)) (List.Mem x ys)
+              (Or.inr (Eq α x a) (List.Mem x tail) ht))
+            (fun hy => Or.inr
+              (List.Mem x (List.cons α a tail)) (List.Mem x ys) hy)))
+        (fun h => Or.elim
+          (List.Mem x (List.cons α a tail)) (List.Mem x ys)
+          (List.Mem x (List.cons α a (List.append tail ys))) h
+          (fun hx => Or.elim (Eq α x a) (List.Mem x tail)
+            (List.Mem x (List.cons α a (List.append tail ys))) hx
+            (fun hEq => Or.inl
+              (Eq α x a) (List.Mem x (List.append tail ys)) hEq)
+            (fun ht => Or.inr
+              (Eq α x a) (List.Mem x (List.append tail ys))
+              (Iff.mpr (List.Mem x (List.append tail ys))
+                (Or (List.Mem x tail) (List.Mem x ys)) ih
+                (Or.inl (List.Mem x tail) (List.Mem x ys) ht))))
+          (fun hy => Or.inr
+            (Eq α x a) (List.Mem x (List.append tail ys))
+            (Iff.mpr (List.Mem x (List.append tail ys))
+              (Or (List.Mem x tail) (List.Mem x ys)) ih
+              (Or.inr (List.Mem x tail) (List.Mem x ys) hy))))
+
 def List.Nodup {α : Type} (xs : List α) : Prop :=
   match xs with
   | nil => True
