@@ -248,11 +248,16 @@ mathlib 級系統，需要依序補上什麼。
       `Option Unit` 實例，並證通用 eq-or-ne 完備性。
     - **v0.52：List membership decision**——已以 DecidableEq 遞迴決定 List membership，
       並證每個 membership 命題或其否定成立。
-    - **v0.53：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
+    - **v0.53：Finset membership decision**——沿用 List 的 DecidableEq 遞迴判定，
+      提供 Finset 層的決策值與完備性定理。這版確認目前 Decidable 的證明分支
+      無法消去到 Type，因此尚不足以實作可計算且去重的 union。
+    - **v0.54：可計算決策資料**——加入可安全消去到 Type 的布林判定資料及其
+      正確性連結，讓 Finset 運算可依判定結果分支。
+    - **v0.55：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
       交換/結合律（以逐點等價表達）和對 subset 的單調性。
-    - **v0.54：Finset filter**——定義 predicate filter，證 membership 與 subset
+    - **v0.56：Finset filter**——定義 predicate filter，證 membership 與 subset
       定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。
-    - **v0.55+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+    - **v0.57+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
       不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`

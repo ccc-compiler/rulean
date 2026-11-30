@@ -237,13 +237,6 @@ def Finset.insert {α : Type} (a : α) (s : Finset α)
       notMem
       (Subtype.property (List α) List.Nodup s))
 
-def Finset.image {α β : Type} (f : α → β) (s : Finset α)
-    (hinj : Injective f) : Finset β :=
-  Subtype.mk (List β) List.Nodup
-    (List.map f (Finset.elements s))
-    (List.nodup_map f (Finset.elements s) hinj (Finset.nodup s))
-
-
 def Finset.unionDisjoint {α : Type} (s t : Finset α)
     (h : Finset.disjoint s t) : Finset α :=
   Subtype.mk (List α) List.Nodup
@@ -252,6 +245,12 @@ def Finset.unionDisjoint {α : Type} (s t : Finset α)
       (Subtype.property (List α) List.Nodup s)
       (Subtype.property (List α) List.Nodup t)
       h)
+
+def Finset.image {α β : Type} (f : α → β) (s : Finset α)
+    (hinj : Injective f) : Finset β :=
+  Subtype.mk (List β) List.Nodup
+    (List.map f (Finset.elements s))
+    (List.nodup_map f (Finset.elements s) hinj (Finset.nodup s))
 
 theorem Finset.empty_not_mem {α : Type} (a : α) :
     Not (Finset.mem a (Finset.empty α)) :=
@@ -434,6 +433,15 @@ def List.decMem {α : Type} (D : DecidableEq α) (x : α)
     (fun y ys ih =>
       Decidable.or (DecidableEq.decEq α D x y) ih)
     xs
+
+def Finset.decMem {α : Type} (D : DecidableEq α) (x : α)
+    (s : Finset α) : Decidable (Finset.mem x s) :=
+  List.decMem D x (Finset.elements s)
+
+theorem Finset.mem_decidable {α : Type} (D : DecidableEq α)
+    (x : α) (s : Finset α) :
+    Or (Finset.mem x s) (Not (Finset.mem x s)) :=
+  Decidable.complete (Finset.mem x s) (Finset.decMem D x s)
 
 theorem List.mem_decidable {α : Type} (D : DecidableEq α) (x : α)
     (xs : List α) :
