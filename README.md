@@ -179,7 +179,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
 - `examples/fintype.lean` — finite types as complete, duplicate-free list
   enumerations, with Bool, Unit, and `Option Unit` instances; initial list-backed
   finite sets with proof-checked insertion, membership iff, and subset laws;
-  list append/map laws, length, duplicate-freedom, and membership preservation;
+  list append/map laws, length, duplicate-freedom, and injective-map membership
+  equivalence;
   disjoint union with membership and cardinality laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

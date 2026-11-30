@@ -71,6 +71,30 @@ theorem List.mem_map {α β : Type} (f : α → β) (x : α)
         (fun htail => Or.inr (Eq β (f x) (f y))
           (List.Mem (f x) (List.map f ys)) (ih htail))
 
+def Injective {α β : Type} (f : α → β) : Prop :=
+  (x y : α) → Eq β (f x) (f y) → Eq α x y
+
+theorem List.mem_map_reflect {α β : Type} (f : α → β) (x : α)
+    (xs : List α) (hinj : Injective f) :
+    List.Mem (f x) (List.map f xs) → List.Mem x xs := by
+  induction xs with
+  | nil => exact fun h => False.elim _ h
+  | cons y ys ih => exact fun h =>
+      Or.elim (Eq β (f x) (f y))
+        (List.Mem (f x) (List.map f ys))
+        (List.Mem x (List.cons α y ys)) h
+        (fun hxy => Or.inl (Eq α x y) (List.Mem x ys)
+          (hinj x y hxy))
+        (fun htail => Or.inr (Eq α x y) (List.Mem x ys) (ih htail))
+
+theorem List.mem_map_iff_injective {α β : Type} (f : α → β) (x : α)
+    (xs : List α) (hinj : Injective f) :
+    Iff (List.Mem x xs) (List.Mem (f x) (List.map f xs)) :=
+  Iff.intro (List.Mem x xs)
+    (List.Mem (f x) (List.map f xs))
+    (List.mem_map f x xs)
+    (List.mem_map_reflect f x xs hinj)
+
 theorem List.mem_append {α : Type} (x : α) (xs ys : List α) :
     Iff (List.Mem x (List.append xs ys))
       (Or (List.Mem x xs) (List.Mem x ys)) := by

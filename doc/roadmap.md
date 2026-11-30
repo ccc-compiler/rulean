@@ -239,7 +239,7 @@ mathlib 級系統，需要依序補上什麼。
       composition。
     - **v0.47：List.map membership preservation**——已證明來源 membership 映射後
       仍成立。
-    - **v0.48：injective map membership reflection**——補上反向定理及雙向刻畫。
+    - **v0.48：injective map membership reflection**——已補上反向定理及雙向刻畫。
     - **v0.49：Finset image**——用 injective map 保持無重複，證 image membership
       與基數不變。
     - **v0.50：Fintype/Finset bridge**——將完整枚舉轉成 Finset，證其基數等於
