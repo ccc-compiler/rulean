@@ -440,6 +440,33 @@ def List.decMem {α : Type} (D : DecidableEq α) (x : α)
       Decidable.or (DecidableEq.decEq α D x y) ih)
     xs
 
+def List.dedupStep {α : Type} (x : α) (ys : List α)
+    (d : Decidable (List.Mem x ys)) : List α :=
+  Decidable.recType (List.Mem x ys) (fun _ => List α)
+    (fun h => ys)
+    (fun h => List.cons α x ys)
+    d
+
+def List.dedup {α : Type} (D : DecidableEq α) (xs : List α) : List α :=
+  match xs with
+  | List.nil => List.nil α
+  | List.cons x tail =>
+      List.dedupStep x (List.dedup D tail)
+        (List.decMem D x (List.dedup D tail))
+
+theorem List.nodup_dedup {α : Type} (D : DecidableEq α) (xs : List α) :
+    List.Nodup (List.dedup D xs) := by
+  induction xs with
+  | nil => exact (fun p hp => hp)
+  | cons x tail ih =>
+      exact Decidable.rec (List.Mem x (List.dedup D tail))
+        (fun d => List.Nodup
+          (List.dedupStep x (List.dedup D tail) d))
+        (fun h => ih)
+        (fun h => And.intro (Not (List.Mem x (List.dedup D tail)))
+          (List.Nodup (List.dedup D tail)) h ih)
+        (List.decMem D x (List.dedup D tail))
+
 def Finset.decMem {α : Type} (D : DecidableEq α) (x : α)
     (s : Finset α) : Decidable (Finset.mem x s) :=
   List.decMem D x (Finset.elements s)
@@ -665,7 +692,14 @@ def OptionUnit.card : Nat := Fintype.card (Option Unit)
 
 theorem OptionUnit.card_eq_two : Eq Nat OptionUnit.card 2 := rfl
 
-#eval Decidable.toBool (Bool.decEq Bool.true Bool.false)
+#eval List.length (List.dedup BoolDecidableEq
+  (List.cons Bool Bool.true
+    (List.cons Bool Bool.false (List.cons Bool Bool.true (List.nil Bool)))))
 
-theorem Bool.true_ne_false_decides_false :
-    Eq Bool (Decidable.toBool (Bool.decEq Bool.true Bool.false)) Bool.false := rfl
+theorem Bool.dedup_removes_duplicate :
+    Eq Nat
+      (List.length (List.dedup BoolDecidableEq
+        (List.cons Bool Bool.true
+          (List.cons Bool Bool.false
+            (List.cons Bool Bool.true (List.nil Bool))))))
+      2 := rfl

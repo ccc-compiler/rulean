@@ -184,6 +184,7 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   finite-type enumerations convert to finite sets without changing cardinality;
   `DecidableEq` instances for Bool, Unit, and `Option Unit`, plus decidable list
   and finite-set membership, with decidable propositions convertible to Bool;
+  list deduplication by `DecidableEq` preserves `Nodup` and removes duplicates;
   disjoint union with membership and cardinality laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

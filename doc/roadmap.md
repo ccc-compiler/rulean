@@ -251,13 +251,17 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.53：Finset membership decision**——沿用 List 的 DecidableEq 遞迴判定，
       提供 Finset 層的決策值與完備性定理。
     - **v0.54：Decidable computation**——以 `Decidable.recType` 把決策值轉為 Bool，
-      並驗證 Bool equality decision 的計算結果。`Finset` union 還需解決在決策分支
-      中建構帶有 Nodup 證明的 Subtype 結果；不能只依賴 Bool 計算值丟失證明。
-    - **v0.55：Finset union**——以 DecidableEq 去重，證 membership 雙向刻畫、
+      並驗證 Bool equality decision 的計算結果。
+    - **v0.55：List dedup**——以 DecidableEq 移除 List 重複項，證結果無重複，並用
+      Bool 範例驗證重複項實際移除。將結果包回 proof-carrying Finset 時，Subtype
+      投影對這種遞迴結果仍有核心型別錯誤，故拆為下一階段處理。
+    - **v0.56：Finset construction/projection**——修正或繞過 proof-carrying Subtype
+      recursor 對遞迴構造結果的限制，讓 union 的 Finset 結果可以安全計算與投影。
+    - **v0.57：Finset union laws**——以 DecidableEq 去重，證 membership 雙向刻畫、
       交換/結合律（以逐點等價表達）和對 subset 的單調性。
-    - **v0.56：Finset filter**——定義 predicate filter，證 membership 與 subset
+    - **v0.58：Finset filter**——定義 predicate filter，證 membership 與 subset
       定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。
-    - **v0.57+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+    - **v0.59+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
       不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
