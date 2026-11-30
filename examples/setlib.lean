@@ -21,6 +21,12 @@ def Set.compl {α : Type} (s : Set α) : Set α :=
 def Set.diff {α : Type} (s t : Set α) : Set α :=
   Set.inter s (Set.compl t)
 
+def Set.preimage {α β : Type} (f : α → β) (s : Set β) : Set α :=
+  fun x => Set.mem s (f x)
+
+def Set.image {α β : Type} (f : α → β) (s : Set α) : Set β :=
+  fun y => Exists α (fun x => And (Set.mem s x) (Eq β (f x) y))
+
 def Set.subset {α : Type} (s t : Set α) : Prop :=
   (x : α) → Set.mem s x → Set.mem t x
 
@@ -69,12 +75,46 @@ theorem Set.mem_diff {α : Type} (s t : Set α) (x : α) :
       (And.left (Set.mem s x) (Not (Set.mem t x)) h)
       (And.right (Set.mem s x) (Not (Set.mem t x)) h))
 
+theorem Set.mem_preimage {α β : Type} (f : α → β) (s : Set β) (x : α) :
+    Iff (Set.mem (Set.preimage f s) x) (Set.mem s (f x)) :=
+  Iff.intro (Set.mem (Set.preimage f s) x) (Set.mem s (f x)) (fun h => h) (fun h => h)
+
+theorem Set.mem_image {α β : Type} (f : α → β) (s : Set α) (y : β) :
+    Iff (Set.mem (Set.image f s) y)
+      (Exists α (fun x => And (Set.mem s x) (Eq β (f x) y))) :=
+  Iff.intro
+    (Set.mem (Set.image f s) y)
+    (Exists α (fun x => And (Set.mem s x) (Eq β (f x) y)))
+    (fun h => h)
+    (fun h => h)
+
+theorem Set.image_intro {α β : Type} (f : α → β) (s : Set α) (x : α)
+    (hx : Set.mem s x) : Set.mem (Set.image f s) (f x) :=
+  Exists.intro α (fun y => And (Set.mem s y) (Eq β (f y) (f x))) x
+    (And.intro (Set.mem s x) (Eq β (f x) (f x)) hx (Eq.refl β (f x)))
+
 theorem Set.subset_refl {α : Type} (s : Set α) : Set.subset s s :=
   fun _ h => h
 
 theorem Set.subset_trans {α : Type} (s t u : Set α)
     (hst : Set.subset s t) (htu : Set.subset t u) : Set.subset s u :=
   fun x hx => htu x (hst x hx)
+
+theorem Set.preimage_subset {α β : Type} (f : α → β) (s t : Set β)
+    (hst : Set.subset s t) :
+    Set.subset (Set.preimage f s) (Set.preimage f t) :=
+  fun x hx => hst (f x) hx
+
+theorem Set.image_subset {α β : Type} (f : α → β) (s t : Set α)
+    (hst : Set.subset s t) : Set.subset (Set.image f s) (Set.image f t) :=
+  fun y h => Exists.elim α
+    (fun x => And (Set.mem s x) (Eq β (f x) y))
+    (Set.mem (Set.image f t) y) h
+    (fun x hx => Exists.intro α
+      (fun z => And (Set.mem t z) (Eq β (f z) y)) x
+      (And.intro (Set.mem t x) (Eq β (f x) y)
+        (hst x (And.left (Set.mem s x) (Eq β (f x) y) hx))
+        (And.right (Set.mem s x) (Eq β (f x) y) hx)))
 
 theorem Set.empty_subset {α : Type} (s : Set α) : Set.subset Set.empty s :=
   fun x hx => False.elim (Set.mem s x) hx

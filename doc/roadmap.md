@@ -217,7 +217,7 @@ mathlib 級系統，需要依序補上什麼。
     驗收：`examples/algebra.lean`（以 typeclass 取代 `examples/group.lean`
     的 section 變數寫法）。
 12. **v29：集合與有限型**——🟡 `Set α := α → Prop` 的基礎已完成：空集、全集、
-    交集、聯集、補集、差集、包含/互斥關係、基本成員律與逐點外延等式。
+    交集、聯集、補集、差集、包含/互斥關係、像/前像、基本成員律與逐點外延等式。
     由於沒有函式外延性，集合等式目前表達為逐點 `Iff`。尚未完成：
     `Finset`/`Multiset`、`Fintype`、`Card`。驗收：`examples/setlib.lean`。
 13. **v30：分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
