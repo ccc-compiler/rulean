@@ -199,8 +199,10 @@ mathlib 級系統，需要依序補上什麼。
 9b. **v26b：決策程序型 tactic**——🟡 `ring` 與 `norm_num` 的第一個可用子集已完成：
     `norm_num` 以 kernel 計算關閉可計算成同一數值的 closed Nat 等式；`ring` 對
     `Nat` 使用 prelude 的加法／乘法交換、結合、分配律及單位元，以有序重寫
-    驗證多項式等式；驗收為 `examples/nat_ring.lean` 與 `examples/norm_num.lean`。
-    目前尚未合併係數，亦未涵蓋一般環、`omega`、`field_simp`、`linarith`；後續應改用
+    驗證多項式等式；kernel 的轉換檢查也能在重寫時把數字字面值與 successor
+    樣式相配，因此數字係數可展開成重複加法。驗收為 `examples/nat_ring.lean`
+    與 `examples/norm_num.lean`。目前尚未合併同類項，亦未涵蓋一般環、`omega`、
+    `field_simp`、`linarith`；後續應改用
     明確的多項式正規形，避免把完整決策程序建立在通用 `simp` 上。
 10. **v27：順序與格**——🟡 基礎子目標已完成：`Preorder` / `PartialOrder`
     以 typeclass 宣告，`Nat.le` 的反對稱性由算術引理證出，並提供 Nat 的

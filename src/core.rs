@@ -955,6 +955,21 @@ pub fn conv(g: &Global, c: &mut ConvCtx, a: &Val, b: &Val) -> bool {
     match (&**a, &**b) {
         (Value::Sort(x), Value::Sort(y)) => x == y,
         (Value::Nat(x), Value::Nat(y)) => x == y,
+        // Nat literals are the compact representation of constructor
+        // chains.  During higher-order rewriting a pattern such as
+        // `Nat.succ n` is neutral when `n` is a metavariable, while the
+        // matching occurrence may be stored as a literal.  Match one
+        // successor layer so the metavariable can be assigned the predecessor.
+        (Value::Nat(n), Value::Neutral(Neutral::Const(const_id, args)))
+            if *const_id == g.nat_succ && args.len() == 1 && *n > 0 =>
+        {
+            conv(g, c, &Rc::new(Value::Nat(n - 1)), &args[0])
+        }
+        (Value::Neutral(Neutral::Const(const_id, args)), Value::Nat(n))
+            if *const_id == g.nat_succ && args.len() == 1 && *n > 0 =>
+        {
+            conv(g, c, &args[0], &Rc::new(Value::Nat(n - 1)))
+        }
         (Value::Pi(d1, c1, _), Value::Pi(d2, c2, _)) => {
             if !conv(g, c, d1, d2) {
                 return false;

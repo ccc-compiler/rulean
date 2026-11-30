@@ -167,7 +167,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   recursion (`len`, `append`, `map`, `rev`, `sum`) and its first lemmas
 - `examples/natlib.lean` — Nat arithmetic proved by induction (`add_comm` and
   friends)
-- `examples/nat_ring.lean` — `ring` proofs for Nat polynomial identities
+- `examples/nat_ring.lean` — `ring` proofs for Nat polynomial identities,
+  including numeral coefficients
 - `examples/norm_num.lean` — closed Nat arithmetic proofs with `norm_num`
 - `examples/orderlib.lean` — `Nat.lt` / `Nat.le` as existential relations,
   their basic order laws, and the finite type `Fin`
