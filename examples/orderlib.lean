@@ -72,6 +72,31 @@ theorem Nat.le_antisymm (a b : Nat) (h1 : Nat.le a b) (h2 : Nat.le b a) :
       Exists.elim Nat (fun l => Eq Nat (Nat.add b l) a) (Eq Nat a b) h2
         (fun l hl => Nat.le_antisymm_witness a b k l hk hl))
 
+theorem Nat.succ_le_succ (a b : Nat) (h : Nat.le a b) :
+    Nat.le (Nat.succ a) (Nat.succ b) :=
+  Exists.elim Nat (fun k => Eq Nat (Nat.add a k) b)
+    (Nat.le (Nat.succ a) (Nat.succ b)) h
+    (fun k hk =>
+      Exists.intro Nat (fun j => Eq Nat (Nat.add (Nat.succ a) j) (Nat.succ b))
+        k (by rw [Nat.succ_add]; rw [hk]))
+
+theorem Nat.le_total (a : Nat) : (b : Nat) → Or (Nat.le a b) (Nat.le b a) := by
+  induction a with
+  | zero => intro b; exact Or.inl (Nat.le 0 b) (Nat.le b 0) (Nat.le_zero b)
+  | succ k ih =>
+    intro b;
+    induction b with
+    | zero => exact Or.inr (Nat.le (Nat.succ k) 0) (Nat.le 0 (Nat.succ k))
+        (Nat.le_zero (Nat.succ k))
+    | succ l ihl =>
+      exact Or.elim (Nat.le k l) (Nat.le l k)
+        (Or (Nat.le (Nat.succ k) (Nat.succ l))
+          (Nat.le (Nat.succ l) (Nat.succ k))) (ih l)
+        (fun h => Or.inl (Nat.le (Nat.succ k) (Nat.succ l))
+          (Nat.le (Nat.succ l) (Nat.succ k)) (Nat.succ_le_succ k l h))
+        (fun h => Or.inr (Nat.le (Nat.succ k) (Nat.succ l))
+          (Nat.le (Nat.succ l) (Nat.succ k)) (Nat.succ_le_succ l k h))
+
 -- `<` is irreflexive.
 theorem Nat.lt_irrefl (a : Nat) : Not (Nat.lt a a) :=
   fun h => h False (fun k hk => Nat.add_succ_ne_self a k hk)
@@ -88,14 +113,6 @@ theorem Nat.lt_trans (x y z : Nat) (h1 : Nat.lt x y) (h2 : Nat.lt y z) :
             (Nat.add (Nat.succ k) l)
             (by rw [Nat.add_succ]; rw [← Nat.add_assoc]; rw [hk];
                 rw [← hl]; rw [Nat.add_succ])))
-
-theorem Nat.succ_le_succ (a b : Nat) (h : Nat.le a b) :
-    Nat.le (Nat.succ a) (Nat.succ b) :=
-  Exists.elim Nat (fun k => Eq Nat (Nat.add a k) b)
-    (Nat.le (Nat.succ a) (Nat.succ b)) h
-    (fun k hk =>
-      Exists.intro Nat (fun j => Eq Nat (Nat.add (Nat.succ a) j) (Nat.succ b))
-        k (by rw [Nat.succ_add]; rw [hk]))
 
 theorem Nat.succ_lt_succ (a b : Nat) (h : Nat.lt a b) :
     Nat.lt (Nat.succ a) (Nat.succ b) :=
@@ -192,9 +209,26 @@ structure PartialOrder (α : Type) where {
   le_antisymm : (a b : α) → le a b → le b a → Eq α a b
 }
 
+-- A linear order is a partial order where every pair is comparable.
+structure LinearOrder (α : Type) where {
+  le : α → α → Prop,
+  le_refl : (a : α) → le a a,
+  le_trans : (a b c : α) → le a b → le b c → le a c,
+  le_antisymm : (a b : α) → le a b → le b a → Eq α a b,
+  le_total : (a b : α) → Or (le a b) (le b a)
+}
+
 -- The naturals are partially ordered by `Nat.le`.
 instance NatPartialOrder : PartialOrder Nat :=
   PartialOrder.mk Nat Nat.le Nat.le_refl Nat.le_trans Nat.le_antisymm
+
+-- The naturals are linearly ordered by `Nat.le`.
+instance NatLinearOrder : LinearOrder Nat :=
+  LinearOrder.mk Nat Nat.le Nat.le_refl Nat.le_trans Nat.le_antisymm Nat.le_total
+
+theorem LinearOrder.le_total' {α : Type} {P : LinearOrder α} (a b : α) :
+    Or (P.le a b) (P.le b a) :=
+  P.le_total a b
 
 -- The preorder of a partial order.
 theorem PartialOrder.toPreorder {α : Type} (P : PartialOrder α) : Preorder α :=
