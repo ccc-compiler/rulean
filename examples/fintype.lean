@@ -46,7 +46,7 @@ def Fintype.complete {α : Type} (F : Fintype α) (x : α) :
   And.right (List.Nodup (Fintype.elements F))
     ((x : α) → List.Mem x (Fintype.elements F)) (Fintype.valid F) x
 
-def Fintype.card {α : Type} {F : Fintype α} : Nat :=
+def Fintype.card (α : Type) {F : Fintype α} : Nat :=
   List.length (Fintype.elements F)
 
 def Bool.elements : List Bool :=
@@ -92,10 +92,43 @@ instance BoolFintype : Fintype Bool :=
       ((b : Bool) → List.Mem b Bool.elements)
       Bool.elements_nodup Bool.elements_complete)
 
-def Bool.card : Nat := Fintype.card
+def Bool.card : Nat := Fintype.card Bool
 
 #eval Bool.card
 #eval Bool.toNat Bool.true
 #eval Bool.toNat Bool.false
 
 theorem Bool.card_eq_two : Eq Nat Bool.card 2 := rfl
+
+inductive Unit where {
+  unit : Unit
+}
+
+def Unit.elements : List Unit :=
+  List.cons Unit Unit.unit (List.nil Unit)
+
+theorem Unit.elements_nodup : List.Nodup Unit.elements :=
+  And.intro (Not (List.Mem Unit.unit (List.nil Unit)))
+    (List.Nodup (List.nil Unit))
+    (fun h => h)
+    (fun p hp => hp)
+
+theorem Unit.elements_complete (x : Unit) : List.Mem x Unit.elements :=
+  by induction x with
+  | unit => exact Or.inl (Eq Unit Unit.unit Unit.unit)
+      (List.Mem Unit.unit (List.nil Unit))
+      (Eq.refl Unit Unit.unit)
+
+instance UnitFintype : Fintype Unit :=
+  Subtype.mk (List Unit)
+    (fun xs => And (List.Nodup xs) ((x : Unit) → List.Mem x xs))
+    Unit.elements
+    (And.intro (List.Nodup Unit.elements)
+      ((x : Unit) → List.Mem x Unit.elements)
+      Unit.elements_nodup Unit.elements_complete)
+
+def Unit.card : Nat := Fintype.card Unit
+
+#eval Unit.card
+
+theorem Unit.card_eq_one : Eq Nat Unit.card 1 := rfl
