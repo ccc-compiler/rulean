@@ -253,11 +253,11 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.54：Decidable computation**——以 `Decidable.recType` 把決策值轉為 Bool，
       並驗證 Bool equality decision 的計算結果。
     - **v0.55：List dedup**——以 DecidableEq 移除 List 重複項，證結果無重複，並用
-      Bool 範例驗證重複項實際移除。將結果包回 proof-carrying Finset 時，Subtype
-      投影對這種遞迴結果仍有核心型別錯誤，故拆為下一階段處理。
-    - **v0.56：Finset construction/projection**——修正或繞過 proof-carrying Subtype
-      recursor 對遞迴構造結果的限制，讓 union 的 Finset 結果可以安全計算與投影。
-    - **v0.57：Finset union laws**——以 DecidableEq 去重，證 membership 雙向刻畫、
+      Bool 範例驗證重複項實際移除。
+    - **v0.56：Finset union construction**——以 list dedup 建立帶有 Nodup 證明的
+      Finset union，並以 Bool 的基數等式驗證相同元素不重複計數。先前的失敗來自
+      對隱含 α 的錯誤顯式傳參，並非 Subtype 投影限制。
+    - **v0.57：Finset union laws**——證 membership 雙向刻畫、
       交換/結合律（以逐點等價表達）和對 subset 的單調性。
     - **v0.58：Finset filter**——定義 predicate filter，證 membership 與 subset
       定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。

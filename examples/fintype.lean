@@ -467,6 +467,13 @@ theorem List.nodup_dedup {α : Type} (D : DecidableEq α) (xs : List α) :
           (List.Nodup (List.dedup D tail)) h ih)
         (List.decMem D x (List.dedup D tail))
 
+def Finset.union {α : Type} (D : DecidableEq α)
+    (s t : Finset α) : Finset α :=
+  Subtype.mk (List α) List.Nodup
+    (List.dedup D (List.append (Finset.elements s) (Finset.elements t)))
+    (List.nodup_dedup D
+      (List.append (Finset.elements s) (Finset.elements t)))
+
 def Finset.decMem {α : Type} (D : DecidableEq α) (x : α)
     (s : Finset α) : Decidable (Finset.mem x s) :=
   List.decMem D x (Finset.elements s)
@@ -703,3 +710,19 @@ theorem Bool.dedup_removes_duplicate :
           (List.cons Bool Bool.false
             (List.cons Bool Bool.true (List.nil Bool))))))
       2 := rfl
+
+def Bool.all : Finset Bool :=
+  Finset.union BoolDecidableEq
+    (Finset.singleton Bool.true) (Finset.singleton Bool.false)
+
+#eval Finset.card Bool.all
+
+theorem Bool.all_card : Eq Nat (Finset.card Bool.all) 2 := rfl
+
+def Bool.all_with_duplicate : Finset Bool :=
+  Finset.union BoolDecidableEq Bool.all (Finset.singleton Bool.true)
+
+#eval Finset.card Bool.all_with_duplicate
+
+theorem Bool.all_with_duplicate_card :
+    Eq Nat (Finset.card Bool.all_with_duplicate) 2 := rfl
