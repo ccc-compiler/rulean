@@ -175,6 +175,7 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
 - `examples/corelib.lean` — products, dependent pairs, subtypes, function
   composition, equivalences, Boolean operations, and `Decidable`
 - `examples/setlib.lean` — predicate sets, subset, union/intersection,
+- `examples/fintype.lean` — finite type enumerations and cardinality (Bool),
   complement/difference, image/preimage, and pointwise extensional laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

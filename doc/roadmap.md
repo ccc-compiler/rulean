@@ -222,7 +222,10 @@ mathlib 級系統，需要依序補上什麼。
     已證明包含反對稱（逐點外延）、交/聯集結合律與冪等律，前像分配於交/聯集，
     像分配於交集的包含律。由於沒有函式外延性，
     集合等式目前表達為逐點 `Iff`。尚未完成：
-    `Finset`/`Multiset`、`Fintype`、`Card`。驗收：`examples/setlib.lean`。
+    `Finset`/`Multiset` 的集合基礎已具備。v30 開始定義 `Fintype` 枚舉與
+    `card`，並計算 Bool 的基數；尚未證明枚舉完整/無重複（Bool eliminator
+    與 no-confusion 支援不足），也沒有 `Finset`/`Multiset`/通用 `Card`。
+    驗收：`examples/setlib.lean`、`examples/fintype.lean`。
 13. **v30：分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
     的假設逐步降級為定理，剩餘的公理明確列出）。
