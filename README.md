@@ -174,6 +174,8 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   their basic order laws, and the finite type `Fin`
 - `examples/corelib.lean` — products, dependent pairs, subtypes, function
   composition, equivalences, Boolean operations, and `Decidable`
+- `examples/setlib.lean` — predicate sets, subset, union/intersection, and
+  pointwise extensional laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)
 - `examples/ftc.lean` — the Fundamental Theorem of Calculus
