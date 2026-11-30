@@ -100,6 +100,10 @@ theorem Set.subset_trans {α : Type} (s t u : Set α)
     (hst : Set.subset s t) (htu : Set.subset t u) : Set.subset s u :=
   fun x hx => htu x (hst x hx)
 
+theorem Set.subset_antisymm {α : Type} (s t : Set α)
+    (hst : Set.subset s t) (hts : Set.subset t s) : Set.ExtensionalEq s t :=
+  fun x => Iff.intro (Set.mem s x) (Set.mem t x) (hst x) (hts x)
+
 theorem Set.preimage_subset {α β : Type} (f : α → β) (s t : Set β)
     (hst : Set.subset s t) :
     Set.subset (Set.preimage f s) (Set.preimage f t) :=
@@ -190,3 +194,59 @@ theorem Set.union_comm {α : Type} (s t : Set α) :
     (fun h => Or.elim (Set.mem t x) (Set.mem s x) (Set.mem (Set.union s t) x) h
       (fun ht => Or.inr (Set.mem s x) (Set.mem t x) ht)
       (fun hs => Or.inl (Set.mem s x) (Set.mem t x) hs))
+
+theorem Set.inter_assoc {α : Type} (s t u : Set α) :
+    Set.ExtensionalEq (Set.inter (Set.inter s t) u) (Set.inter s (Set.inter t u)) :=
+  fun x => Iff.intro
+    (Set.mem (Set.inter (Set.inter s t) u) x)
+    (Set.mem (Set.inter s (Set.inter t u)) x)
+    (fun h => And.intro (Set.mem s x) (And (Set.mem t x) (Set.mem u x))
+      (And.left (Set.mem s x) (Set.mem t x)
+        (And.left (Set.mem (Set.inter s t) x) (Set.mem u x) h))
+      (And.intro (Set.mem t x) (Set.mem u x)
+        (And.right (Set.mem s x) (Set.mem t x)
+          (And.left (Set.mem (Set.inter s t) x) (Set.mem u x) h))
+        (And.right (Set.mem (Set.inter s t) x) (Set.mem u x) h)))
+    (fun h => And.intro (Set.mem (Set.inter s t) x) (Set.mem u x)
+      (And.intro (Set.mem s x) (Set.mem t x)
+        (And.left (Set.mem s x) (Set.mem (Set.inter t u) x) h)
+        (And.left (Set.mem t x) (Set.mem u x)
+          (And.right (Set.mem s x) (Set.mem (Set.inter t u) x) h)))
+      (And.right (Set.mem t x) (Set.mem u x)
+        (And.right (Set.mem s x) (Set.mem (Set.inter t u) x) h)))
+
+theorem Set.union_assoc {α : Type} (s t u : Set α) :
+    Set.ExtensionalEq (Set.union (Set.union s t) u) (Set.union s (Set.union t u)) :=
+  fun x => Iff.intro
+    (Set.mem (Set.union (Set.union s t) u) x)
+    (Set.mem (Set.union s (Set.union t u)) x)
+    (fun h => Or.elim (Set.mem (Set.union s t) x) (Set.mem u x)
+      (Set.mem (Set.union s (Set.union t u)) x) h
+      (fun hst => Or.elim (Set.mem s x) (Set.mem t x)
+        (Set.mem (Set.union s (Set.union t u)) x) hst
+        (fun hs => Or.inl (Set.mem s x) (Set.mem (Set.union t u) x) hs)
+        (fun ht => Or.inr (Set.mem s x) (Set.mem (Set.union t u) x)
+          (Or.inl (Set.mem t x) (Set.mem u x) ht)))
+      (fun hu => Or.inr (Set.mem s x) (Set.mem (Set.union t u) x)
+        (Or.inr (Set.mem t x) (Set.mem u x) hu)))
+    (fun h => Or.elim (Set.mem s x) (Set.mem (Set.union t u) x)
+      (Set.mem (Set.union (Set.union s t) u) x) h
+      (fun hs => Or.inl (Set.mem (Set.union s t) x) (Set.mem u x)
+        (Or.inl (Set.mem s x) (Set.mem t x) hs))
+      (fun htu => Or.elim (Set.mem t x) (Set.mem u x)
+        (Set.mem (Set.union (Set.union s t) u) x) htu
+        (fun ht => Or.inl (Set.mem (Set.union s t) x) (Set.mem u x)
+          (Or.inr (Set.mem s x) (Set.mem t x) ht))
+        (fun hu => Or.inr (Set.mem (Set.union s t) x) (Set.mem u x) hu)))
+
+theorem Set.inter_idem {α : Type} (s : Set α) :
+    Set.ExtensionalEq (Set.inter s s) s :=
+  fun x => Iff.intro (Set.mem (Set.inter s s) x) (Set.mem s x)
+    (fun h => And.left (Set.mem s x) (Set.mem s x) h)
+    (fun h => And.intro (Set.mem s x) (Set.mem s x) h h)
+
+theorem Set.union_idem {α : Type} (s : Set α) :
+    Set.ExtensionalEq (Set.union s s) s :=
+  fun x => Iff.intro (Set.mem (Set.union s s) x) (Set.mem s x)
+    (fun h => Or.elim (Set.mem s x) (Set.mem s x) (Set.mem s x) h (fun hs => hs) (fun hs => hs))
+    (fun h => Or.inl (Set.mem s x) (Set.mem s x) h)
