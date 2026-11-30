@@ -326,10 +326,7 @@ impl<'g> Elab<'g> {
             }
             Expr::If(cond, then_branch, else_branch) => {
                 let (ct, cty) = self.infer(cond)?;
-                if !self.conv(
-                    &cty,
-                    &Rc::new(Value::Neutral(Neutral::Const(self.g.bool_ty, Vec::new()))),
-                ) {
+                if !self.conv(&cty, &Rc::new(Value::Induct(self.g.bool_ty, Vec::new()))) {
                     return Err(Error::msg(format!(
                         "the condition of `if` must be a Bool, but it has type {}",
                         pp_value(self.g, &cty)

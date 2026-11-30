@@ -224,7 +224,8 @@ mathlib 級系統，需要依序補上什麼。
     集合等式目前表達為逐點 `Iff`。尚未完成：
     `Finset`/`Multiset` 的集合基礎已具備。v30 開始定義 `Fintype` 枚舉與
     `card`，並計算 Bool 的基數；Bool 枚舉的無重複性已獨立證明，但尚未
-    封裝為 `Fintype` 欄位，也未證明完整性（Bool eliminator 支援不足）。
+    封裝為 `Fintype` 欄位，也未證明完整性（dependent match 尚未支援）。
+    Bool 的 `rec` / `recType` 已成為核心歸納型別消去子，可用於固定結果型別；
     仍沒有 `Finset`/`Multiset`/通用 `Card`。
     驗收：`examples/setlib.lean`、`examples/fintype.lean`。
 13. **v30：分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、

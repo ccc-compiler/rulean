@@ -28,7 +28,10 @@ def Fintype.card {α : Type} (F : Fintype α) : Nat :=
 def Bool.elements : List Bool :=
   List.cons Bool Bool.true (List.cons Bool Bool.false (List.nil Bool))
 
-def Bool.toNat (b : Bool) : Nat := if b then 0 else 1
+def Bool.toNat (b : Bool) : Nat :=
+  match b with
+  | Bool.true => 0
+  | Bool.false => 1
 
 theorem Bool.true_ne_false : Not (Eq Bool Bool.true Bool.false) :=
   fun h => Nat.succ_ne_zero 0
@@ -50,5 +53,7 @@ theorem Bool.elements_nodup : List.Nodup Bool.elements :=
 instance BoolFintype : Fintype Bool := Fintype.mk Bool Bool.elements
 
 #eval Fintype.card BoolFintype
+#eval Bool.toNat Bool.true
+#eval Bool.toNat Bool.false
 
 theorem Bool.card_eq_two : Eq Nat (Fintype.card BoolFintype) 2 := rfl

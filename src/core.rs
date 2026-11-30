@@ -281,11 +281,41 @@ impl Global {
 
         let nat = g.add("Nat", t_sort(1), ConstKind::Axiom, 0);
         g.nat = nat;
-        let bool_ty = g.add("Bool", t_sort(1), ConstKind::Axiom, 0);
+        let bool_data = InductiveData {
+            params: 0,
+            ctors: vec![
+                CtorInfo {
+                    name: "true".into(),
+                    arity: 0,
+                    rec_index: None,
+                },
+                CtorInfo {
+                    name: "false".into(),
+                    arity: 0,
+                    rec_index: None,
+                },
+            ],
+        };
+        let bool_ty = g.add(
+            "Bool",
+            t_sort(1),
+            ConstKind::Inductive(bool_data.clone()),
+            0,
+        );
         g.bool_ty = bool_ty;
-        let btrue = g.add("Bool.true", t_const(bool_ty), ConstKind::Axiom, 0);
+        let btrue = g.add(
+            "Bool.true",
+            t_const(bool_ty),
+            ConstKind::Constructor(bool_data.clone(), 0),
+            0,
+        );
         g.btrue = btrue;
-        let bfalse = g.add("Bool.false", t_const(bool_ty), ConstKind::Axiom, 0);
+        let bfalse = g.add(
+            "Bool.false",
+            t_const(bool_ty),
+            ConstKind::Constructor(bool_data, 1),
+            0,
+        );
         g.bfalse = bfalse;
 
         // Eq : (α : Type) → α → α → Prop
@@ -482,6 +512,19 @@ impl Global {
                 continue;
             };
             self.consts[id].kind = ConstKind::NatRec;
+        }
+    }
+
+    /// Install computational Bool recursors declared in the prelude.
+    pub fn install_bool_rec(&mut self) {
+        let data = match &self.consts[self.bool_ty].kind {
+            ConstKind::Inductive(data) => data.clone(),
+            _ => unreachable!(),
+        };
+        for (name, level) in [("Bool.rec", 0), ("Bool.recType", 1)] {
+            if let Some(&id) = self.names.get(name) {
+                self.consts[id].kind = ConstKind::Recursor(data.clone(), level);
+            }
         }
     }
 
@@ -791,8 +834,8 @@ fn reduce_builtin(g: &Global, id: usize, args: &[Val]) -> Val {
         Builtin::BoolIte => {
             // `ite c α a b` is `a` when `c` is true and `b` when it is false.
             match &*args[0] {
-                Value::Neutral(Neutral::Const(c, _)) if *c == g.btrue => args[2].clone(),
-                Value::Neutral(Neutral::Const(c, _)) if *c == g.bfalse => args[3].clone(),
+                Value::Ctor(_, 0, _) => args[2].clone(),
+                Value::Ctor(_, 1, _) => args[3].clone(),
                 _ => stuck(),
             }
         }

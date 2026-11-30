@@ -1,5 +1,10 @@
 -- Church-encoded logic, loaded before every source file.
 
+axiom Bool.rec (motive : Bool → Prop) :
+  motive Bool.true → motive Bool.false → (b : Bool) → motive b
+axiom Bool.recType (motive : Bool → Type) :
+  motive Bool.true → motive Bool.false → (b : Bool) → motive b
+
 def False : Prop := (p : Prop) → p
 def True : Prop := (p : Prop) → p → p
 def Not (p : Prop) : Prop := p → False

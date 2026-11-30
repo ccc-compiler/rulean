@@ -61,6 +61,7 @@ impl Driver {
             // with them while the prelude is still being loaded.
             self.g.install_quot();
             self.g.install_nat_rec();
+            self.g.install_bool_rec();
         }
         Ok(())
     }
