@@ -187,6 +187,7 @@ Notable restrictions (intentionally, to keep the engine micro-sized):
   list deduplication by `DecidableEq` preserves `Nodup` and removes duplicates;
   `Finset.union` combines lists while removing shared elements, with membership,
   monotonicity, commutativity, associativity, and subset laws;
+  Bool-predicate `Finset.filter` preserves duplicate-freedom;
   disjoint union with membership and cardinality laws
 - `examples/pythagoras.lean` — the Pythagorean theorem (arithmetic and
   inner-product-space forms)

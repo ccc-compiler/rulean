@@ -262,9 +262,11 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.58：Finset union subset laws**——證兩側包含於聯集，以及聯集包含於目標
       當且僅當兩側都包含於目標。
     - **v0.59：Finset union associativity**——證聯集結合律的逐點 membership 等價。
-    - **v0.60：Finset filter**——定義 predicate filter，證 membership 與 subset
-      定理；cardinality 先限於具備可判定 predicate 的 Bool/有限例子。
-    - **v0.61+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
+    - **v0.60：Finset filter construction**——以 Bool predicate 遞迴過濾列表，證
+      Nodup 保持，建立 Finset filter，並驗證 Bool true-only 的基數。
+    - **v0.61：Finset filter laws**——證 membership 刻畫、subset 單調性，以及有限
+      Bool 範例的基數計算。
+    - **v0.62+：Multiset**——需用 permutation quotient 表示並證代表元無關性，
       不能把有序 List 直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`

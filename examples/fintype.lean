@@ -454,6 +454,52 @@ def List.dedup {α : Type} (D : DecidableEq α) (xs : List α) : List α :=
       List.dedupStep x (List.dedup D tail)
         (List.decMem D x (List.dedup D tail))
 
+def List.filterStep {α : Type} (x : α) (tail : List α) (keep : Bool) :
+    List α :=
+  if keep then List.cons α x tail else tail
+
+def List.filterBool {α : Type} (p : α → Bool) (xs : List α) : List α :=
+  match xs with
+  | List.nil => List.nil α
+  | List.cons x tail =>
+      List.filterStep x (List.filterBool p tail) (p x)
+
+theorem List.mem_filterBool_subset {α : Type} (p : α → Bool)
+    (x : α) (xs : List α) :
+    List.Mem x (List.filterBool p xs) → List.Mem x xs := by
+  induction xs with
+  | nil => exact fun h => h
+  | cons a tail ih =>
+      exact Bool.rec
+        (fun b => List.Mem x (List.filterStep a (List.filterBool p tail) b) →
+          List.Mem x (List.cons α a tail))
+        (fun hx => Or.elim (Eq α x a)
+          (List.Mem x (List.filterBool p tail))
+          (List.Mem x (List.cons α a tail)) hx
+          (fun hxa => Or.inl (Eq α x a) (List.Mem x tail) hxa)
+          (fun htail => Or.inr (Eq α x a) (List.Mem x tail) (ih htail)))
+        (fun hx => Or.inr (Eq α x a) (List.Mem x tail) (ih hx))
+        (p a)
+
+theorem List.nodup_filterBool {α : Type} (p : α → Bool)
+    (xs : List α) :
+    List.Nodup xs → List.Nodup (List.filterBool p xs) := by
+  induction xs with
+  | nil => exact fun h => h
+  | cons a tail ih =>
+      exact fun hnodup => Bool.rec
+        (fun b => List.Nodup (List.cons α a tail) →
+          List.Nodup (List.filterStep a (List.filterBool p tail) b))
+        (fun h => And.intro
+          (Not (List.Mem a (List.filterBool p tail)))
+          (List.Nodup (List.filterBool p tail))
+          (fun hmem =>
+            (And.left (Not (List.Mem a tail)) (List.Nodup tail) h)
+              (List.mem_filterBool_subset p a tail hmem))
+          (ih (And.right (Not (List.Mem a tail)) (List.Nodup tail) h)))
+        (fun h => ih (And.right (Not (List.Mem a tail)) (List.Nodup tail) h))
+        (p a) hnodup
+
 theorem List.nodup_dedup {α : Type} (D : DecidableEq α) (xs : List α) :
     List.Nodup (List.dedup D xs) := by
   induction xs with
@@ -473,6 +519,11 @@ def Finset.union {α : Type} (D : DecidableEq α)
     (List.dedup D (List.append (Finset.elements s) (Finset.elements t)))
     (List.nodup_dedup D
       (List.append (Finset.elements s) (Finset.elements t)))
+
+def Finset.filter {α : Type} (p : α → Bool) (s : Finset α) : Finset α :=
+  Subtype.mk (List α) List.Nodup
+    (List.filterBool p (Finset.elements s))
+    (List.nodup_filterBool p (Finset.elements s) (Finset.nodup s))
 
 def Finset.decMem {α : Type} (D : DecidableEq α) (x : α)
     (s : Finset α) : Decidable (Finset.mem x s) :=
@@ -1024,3 +1075,10 @@ def Bool.all_with_duplicate : Finset Bool :=
 
 theorem Bool.all_with_duplicate_card :
     Eq Nat (Finset.card Bool.all_with_duplicate) 2 := rfl
+
+def Bool.true_only : Finset Bool :=
+  Finset.filter (fun b => b) Bool.all
+
+#eval Finset.card Bool.true_only
+
+theorem Bool.true_only_card : Eq Nat (Finset.card Bool.true_only) 1 := rfl
