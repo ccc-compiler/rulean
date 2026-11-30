@@ -36,6 +36,27 @@ def List.Mem {α : Type} (x : α) (xs : List α) : Prop :=
   | nil => False
   | cons y ys => Or (Eq α x y) (List.Mem x ys)
 
+theorem List.map_append {α β : Type} (f : α → β) (xs ys : List α) :
+    Eq (List β) (List.map f (List.append xs ys))
+      (List.append (List.map f xs) (List.map f ys)) := by
+  induction xs with
+  | nil => rfl
+  | cons x tail ih => simp [List.map, List.append, ih]
+
+theorem List.map_id {α : Type} (xs : List α) :
+    Eq (List α) (List.map (fun x => x) xs) xs := by
+  induction xs with
+  | nil => rfl
+  | cons x tail ih => simp [List.map, ih]
+
+theorem List.map_comp {α β γ : Type} (g : β → γ) (f : α → β)
+    (xs : List α) :
+    Eq (List γ) (List.map g (List.map f xs))
+      (List.map (fun x => g (f x)) xs) := by
+  induction xs with
+  | nil => rfl
+  | cons x tail ih => simp [List.map, ih]
+
 theorem List.mem_append {α : Type} (x : α) (xs ys : List α) :
     Iff (List.Mem x (List.append xs ys))
       (Or (List.Mem x xs) (List.Mem x ys)) := by

@@ -235,13 +235,17 @@ mathlib 級系統，需要依序補上什麼。
     - **v0.44：不交 Finset union**——已用 append 定義有不交證明的聯集，證 membership
       刻畫和基數相加。
     - **v0.45：List.map**——補上映射與長度保持，作為 finite image 的列表基礎。
-    - **v0.46：membership under map**——證明 map membership 與來源列表 membership
-      的存在性刻畫。
-    - **v0.47：Finset image**——用 injective map 保持無重複，證 image membership
+    - **v0.46：List.map laws**——已證明長度保持、分配於 append、identity 和
+      composition。
+    - **v0.47：recursive membership under map**——先建立映射後 membership 的遞迴
+      刻畫。
+    - **v0.48：existential map membership**——證明 map membership 等價於存在來源
+      元素及其映像相等。
+    - **v0.49：Finset image**——用 injective map 保持無重複，證 image membership
       與基數不變。
-    - **v0.48：Fintype/Finset bridge**——將完整枚舉轉成 Finset，證其基數等於
+    - **v0.50：Fintype/Finset bridge**——將完整枚舉轉成 Finset，證其基數等於
       `Fintype.card`；一般化前先確保有限型實例不重複選取。
-    - **v0.49+：一般 union/filter 與 Multiset**——先實作可用的 equality decision
+    - **v0.51+：一般 union/filter 與 Multiset**——先實作可用的 equality decision
       介面，再處理去重；Multiset 需用 permutation quotient 表示，不能把有序 List
       直接宣稱為 Multiset。
 13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
