@@ -7,6 +7,19 @@ def List.length {α : Type} (xs : List α) : Nat :=
   | nil => 0
   | cons x ys => Nat.succ (List.length ys)
 
+def List.append {α : Type} (xs ys : List α) : List α :=
+  match xs with
+  | nil => ys
+  | cons x tail => List.cons α x (List.append tail ys)
+
+theorem List.length_append {α : Type} (xs ys : List α) :
+    Eq Nat (List.length (List.append xs ys))
+      (Nat.add (List.length xs) (List.length ys)) := by
+  induction xs with
+  | nil => simp [List.append, List.length, Nat.zero_add]
+  | cons x tail ih =>
+      simp [List.append, List.length, Nat.succ_add, ih]
+
 def List.Mem {α : Type} (x : α) (xs : List α) : Prop :=
   match xs with
   | nil => False

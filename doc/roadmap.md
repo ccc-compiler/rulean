@@ -217,32 +217,38 @@ mathlib 級系統，需要依序補上什麼。
     含 `extends`（superclass）與預設 instance；`Rat`、`Complex`。
     驗收：`examples/algebra.lean`（以 typeclass 取代 `examples/group.lean`
     的 section 變數寫法）。
-12. **v29：集合與有限型**——🟡 `Set α := α → Prop` 的基礎已完成：空集、全集、
-    交集、聯集、補集、差集、包含/互斥關係、像/前像、基本成員律與逐點外延等式。
-    已證明包含反對稱（逐點外延）、交/聯集結合律與冪等律，前像分配於交/聯集，
-    像分配於交集的包含律。由於沒有函式外延性，
-    集合等式目前表達為逐點 `Iff`。尚未完成：
-    `Finset`/`Multiset` 的集合基礎已具備。v30 開始定義 `Fintype` 枚舉與
-    `card`，並計算 Bool 的基數；Bool 枚舉的無重複性已獨立證明，但尚未
-    `Fintype α` 現已用 `Subtype` 封裝無重複列舉與完整性；Bool 為首個實例，
-    `Fintype.card α` 可由 instance search 推得；Bool、Unit、`Option Unit` 的
-    基數已計算並證為 2、1、2。`Finset` 已有 list-backed 表示、空集、singleton、
-    membership、帶不在集合證明的 insert、插入 membership 雙向刻畫、子集自反/遞移，
-    與插入後基數增加一的定理。直接使用
-    自訂 structure
-    封裝 dependent proof 欄位會撞到
-    recursor 核心型別錯誤，因此目前以 Subtype 表示。Bool 的 `rec` / `recType`
-    已成為核心歸納型別消去子；`match` 尚不支援 dependent motive。仍沒有
-    `Finset`/`Multiset`/通用 `Card`。
-    驗收：`examples/setlib.lean`、`examples/fintype.lean`。
-13. **v30：分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
+12. **集合與有限型**——`Set α := α → Prop` 已有空集、全集、交集、聯集、補集、
+    差集、包含/互斥、像/前像、基本成員律與逐點外延等式；交/聯集結合、冪等，
+    前像分配於交/聯集，像交集有包含律。有限型 `Fintype` 以 `Subtype` 封裝
+    無重複且完整的列舉；Bool、Unit、`Option Unit` 的基數已驗證為 2、1、2。
+    list-backed `Finset` 已有空集、singleton、membership、proof-checked insert、
+    membership 雙向刻畫、子集自反/遞移和插入基數律。直接用自訂 structure 封裝
+    dependent proof 欄位仍會觸發 recursor 核心型別錯誤；Bool recursor 已修好，
+    但一般 `match` 尚無 dependent motive。相關驗收檔：`examples/setlib.lean`、
+    `examples/fintype.lean`。
+
+    **後續逐版計畫（每版均更新版本、驗收並 commit）：**
+    - **v0.41：List append 基礎**——已加入 append 與長度加法律；後續版本以此建構
+      Finset 運算。
+    - **v0.42：List membership append**——證明 append 的 membership 雙向刻畫。
+    - **v0.43：Nodup append**——由兩側無重複及互斥條件推出拼接仍無重複。
+    - **v0.44：不交 Finset union**——用 append 定義有不交證明的聯集，證 membership
+      刻畫和基數相加。
+    - **v0.45：Finset image**——先以 injective map 保持無重複，證 image membership
+      與基數不變。
+    - **v0.46：Fintype/Finset bridge**——將完整枚舉轉成 Finset，證其基數等於
+      `Fintype.card`；一般化前先確保有限型實例不重複選取。
+    - **v0.47+：一般 union/filter 與 Multiset**——先實作可用的 equality decision
+      介面，再處理去重；Multiset 需用 permutation quotient 表示，不能把有序 List
+      直接宣稱為 Multiset。
+13. **分析（公理化的 `Real` 上）**——序數列、極限、級數、連續性、
     微積分的基本定理。驗收：`examples/analysis.lean`（把 `examples/ftc.lean`
     的假設逐步降級為定理，剩餘的公理明確列出）。
-14. **v31：稽核與交叉驗證**——公理稽核（`#print axioms` 類似功能）、
+14. **稽核與交叉驗證**——公理稽核（`#print axioms` 類似功能）、
     證明項匯出、獨立的第二檢查器、mathlib 覆蓋率表。
     驗收：`doc/mathlib-coverage.md` 有實際覆蓋率，且匯出的項能被第二個
     檢查器接受。
-15. **v32+：Lean 4 前端（路線 (B)）**——`notation`/`syntax`/`macro`/
+15. **Lean 4 前端（路線 (B)）**——`notation`/`syntax`/`macro`/
     `macro_rules`/`elab`/`attribute`/`deriving`/`mutual`、module 系統、
     `Init`/`Std` 移植。**這是另一個量級的專案，須在 (A) 完成後重新評估。**
 
