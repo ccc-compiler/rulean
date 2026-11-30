@@ -57,6 +57,20 @@ theorem List.map_comp {α β γ : Type} (g : β → γ) (f : α → β)
   | nil => rfl
   | cons x tail ih => simp [List.map, ih]
 
+theorem List.mem_map {α β : Type} (f : α → β) (x : α)
+    (xs : List α) :
+    List.Mem x xs → List.Mem (f x) (List.map f xs) := by
+  induction xs with
+  | nil => exact fun h => False.elim _ h
+  | cons y ys ih => exact fun h =>
+      Or.elim (Eq α x y) (List.Mem x ys)
+        (List.Mem (f x) (List.map f (List.cons α y ys))) h
+        (fun hxy => Or.inl (Eq β (f x) (f y))
+          (List.Mem (f x) (List.map f ys))
+          (congrArg α β f x y hxy))
+        (fun htail => Or.inr (Eq β (f x) (f y))
+          (List.Mem (f x) (List.map f ys)) (ih htail))
+
 theorem List.mem_append {α : Type} (x : α) (xs ys : List α) :
     Iff (List.Mem x (List.append xs ys))
       (Or (List.Mem x xs) (List.Mem x ys)) := by
