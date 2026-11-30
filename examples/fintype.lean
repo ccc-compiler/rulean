@@ -385,6 +385,53 @@ theorem Bool.true_ne_false : Not (Eq Bool Bool.true Bool.false) :=
     (Eq.symm Nat 0 1
       (congrArg Bool Nat Bool.toNat Bool.true Bool.false h))
 
+theorem Bool.false_ne_true : Not (Eq Bool Bool.false Bool.true) :=
+  fun h => Nat.succ_ne_zero 0
+    (congrArg Bool Nat Bool.toNat Bool.false Bool.true h)
+
+inductive Decidable (p : Prop) where {
+  isTrue : p → Decidable p,
+  isFalse : Not p → Decidable p
+}
+
+theorem Decidable.complete (p : Prop) (d : Decidable p) : Or p (Not p) :=
+  Decidable.rec p
+    (fun d => Or p (Not p))
+    (fun h => Or.inl p (Not p) h)
+    (fun hn => Or.inr p (Not p) hn)
+    d
+
+structure DecidableEq (α : Type) where {
+  decEq : (a b : α) → Decidable (Eq α a b)
+}
+
+def DecidableEq.decide {α : Type} {D : DecidableEq α} (a b : α) :
+    Decidable (Eq α a b) :=
+  DecidableEq.decEq α D a b
+
+theorem DecidableEq.eq_or_ne {α : Type} {D : DecidableEq α} (a b : α) :
+    Or (Eq α a b) (Not (Eq α a b)) :=
+  Decidable.complete (Eq α a b) (DecidableEq.decEq α D a b)
+
+def Bool.decEq (a b : Bool) : Decidable (Eq Bool a b) :=
+  Bool.recType (fun a => (b : Bool) → Decidable (Eq Bool a b))
+    (fun b => Bool.recType (fun b => Decidable (Eq Bool Bool.true b))
+      (Decidable.isTrue (Eq Bool Bool.true Bool.true)
+        (Eq.refl Bool Bool.true))
+      (Decidable.isFalse (Eq Bool Bool.true Bool.false)
+        Bool.true_ne_false)
+      b)
+    (fun b => Bool.recType (fun b => Decidable (Eq Bool Bool.false b))
+      (Decidable.isFalse (Eq Bool Bool.false Bool.true)
+        Bool.false_ne_true)
+      (Decidable.isTrue (Eq Bool Bool.false Bool.false)
+        (Eq.refl Bool Bool.false))
+      b)
+    a b
+
+instance BoolDecidableEq : DecidableEq Bool :=
+  DecidableEq.mk Bool Bool.decEq
+
 theorem Bool.elements_nodup : List.Nodup Bool.elements :=
   And.intro
     (Not (List.Mem Bool.true
@@ -427,6 +474,21 @@ inductive Unit where {
   unit : Unit
 }
 
+theorem Unit.eq_unit (x : Unit) : Eq Unit x Unit.unit :=
+  Unit.rec (fun x => Eq Unit x Unit.unit)
+    (Eq.refl Unit Unit.unit) x
+
+theorem Unit.eq (x y : Unit) : Eq Unit x y :=
+  Eq.trans Unit x Unit.unit y (Unit.eq_unit x)
+    (Eq.symm Unit y Unit.unit (Unit.eq_unit y))
+
+def Unit.decEq (x y : Unit) : Decidable (Eq Unit x y) :=
+  Decidable.isTrue (Eq Unit x y) (Unit.eq x y)
+
+instance UnitDecidableEq : DecidableEq Unit :=
+  DecidableEq.mk Unit Unit.decEq
+
+
 def Unit.elements : List Unit :=
   List.cons Unit Unit.unit (List.nil Unit)
 
@@ -467,6 +529,42 @@ theorem OptionUnit.none_ne_some (u : Unit) :
     (Eq.symm Nat 0 1
       (congrArg (Option Unit) Nat OptionUnit.toNat
         (Option.none Unit) (Option.some Unit u) h))
+
+theorem OptionUnit.some_ne_none (x : Unit) :
+    Not (Eq (Option Unit) (Option.some Unit x) (Option.none Unit)) :=
+  fun h => OptionUnit.none_ne_some x
+    (Eq.symm (Option Unit) (Option.some Unit x) (Option.none Unit) h)
+
+def OptionUnit.decEq (x y : Option Unit) : Decidable (Eq (Option Unit) x y) :=
+  Option.recType Unit
+    (fun x => (y : Option Unit) → Decidable (Eq (Option Unit) x y))
+    (fun y => Option.recType Unit
+      (fun y => Decidable (Eq (Option Unit) (Option.none Unit) y))
+      (Decidable.isTrue
+        (Eq (Option Unit) (Option.none Unit) (Option.none Unit))
+        (Eq.refl (Option Unit) (Option.none Unit)))
+      (fun u => Decidable.isFalse
+        (Eq (Option Unit) (Option.none Unit) (Option.some Unit u))
+        (OptionUnit.none_ne_some u))
+      y)
+    (fun u y => Option.recType Unit
+      (fun y => Decidable (Eq (Option Unit) (Option.some Unit u) y))
+      (Decidable.isFalse
+        (Eq (Option Unit) (Option.some Unit u) (Option.none Unit))
+        (OptionUnit.some_ne_none u))
+      (fun v => Decidable.isTrue
+        (Eq (Option Unit) (Option.some Unit u) (Option.some Unit v))
+        (congrArg Unit (Option Unit) (Option.some Unit) u v (Unit.eq u v)))
+      y)
+    x y
+
+instance OptionUnitDecidableEq : DecidableEq (Option Unit) :=
+  DecidableEq.mk (Option Unit) OptionUnit.decEq
+
+#eval Bool.decEq Bool.true Bool.false
+#eval Unit.decEq Unit.unit Unit.unit
+#eval OptionUnit.decEq (Option.none Unit) (Option.some Unit Unit.unit)
+
 
 def OptionUnit.elements : List (Option Unit) :=
   List.cons (Option Unit) (Option.none Unit)
