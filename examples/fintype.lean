@@ -22,6 +22,43 @@ structure Subtype (α : Type) (p : α → Prop) where {
   property : p val
 }
 
+def Finset (α : Type) : Type := Subtype (List α) List.Nodup
+
+def Finset.empty (α : Type) : Finset α :=
+  Subtype.mk (List α) List.Nodup (List.nil α)
+    (fun p hp => hp)
+
+def Finset.singleton {α : Type} (a : α) : Finset α :=
+  Subtype.mk (List α) List.Nodup
+    (List.cons α a (List.nil α))
+    (And.intro (Not (List.Mem a (List.nil α)))
+      (List.Nodup (List.nil α))
+      (fun h => h)
+      (fun p hp => hp))
+
+def Finset.elements {α : Type} (s : Finset α) : List α :=
+  Subtype.val (List α) List.Nodup s
+
+def Finset.mem {α : Type} (a : α) (s : Finset α) : Prop :=
+  List.Mem a (Finset.elements s)
+
+def Finset.card {α : Type} (s : Finset α) : Nat :=
+  List.length (Finset.elements s)
+
+theorem Finset.empty_not_mem {α : Type} (a : α) :
+    Not (Finset.mem a (Finset.empty α)) :=
+  fun h => h
+
+theorem Finset.singleton_mem {α : Type} (a : α) :
+    Finset.mem a (Finset.singleton a) :=
+  Or.inl (Eq α a a) False (Eq.refl α a)
+
+theorem Finset.card_empty (α : Type) :
+    Eq Nat (Finset.card (Finset.empty α)) 0 := rfl
+
+theorem Finset.card_singleton {α : Type} (a : α) :
+    Eq Nat (Finset.card (Finset.singleton a)) 1 := rfl
+
 def Fintype (α : Type) : Type :=
   Subtype (List α)
     (fun xs => And (List.Nodup xs) ((x : α) → List.Mem x xs))
