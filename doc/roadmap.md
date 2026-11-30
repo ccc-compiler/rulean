@@ -232,7 +232,7 @@ mathlib 級系統，需要依序補上什麼。
       Finset 運算。
     - **v0.42：List membership append**——已證明 append 的 membership 雙向刻畫。
     - **v0.43：Nodup append**——已由兩側無重複及互斥條件推出拼接仍無重複。
-    - **v0.44：不交 Finset union**——用 append 定義有不交證明的聯集，證 membership
+    - **v0.44：不交 Finset union**——已用 append 定義有不交證明的聯集，證 membership
       刻畫和基數相加。
     - **v0.45：Finset image**——先以 injective map 保持無重複，證 image membership
       與基數不變。

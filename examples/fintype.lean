@@ -135,6 +135,9 @@ def Finset.mem {α : Type} (a : α) (s : Finset α) : Prop :=
 def Finset.subset {α : Type} (s t : Finset α) : Prop :=
   (x : α) → Finset.mem x s → Finset.mem x t
 
+def Finset.disjoint {α : Type} (s t : Finset α) : Prop :=
+  List.Disjoint (Finset.elements s) (Finset.elements t)
+
 def Finset.card {α : Type} (s : Finset α) : Nat :=
   List.length (Finset.elements s)
 
@@ -146,6 +149,15 @@ def Finset.insert {α : Type} (a : α) (s : Finset α)
       (List.Nodup (Finset.elements s))
       notMem
       (Subtype.property (List α) List.Nodup s))
+
+def Finset.unionDisjoint {α : Type} (s t : Finset α)
+    (h : Finset.disjoint s t) : Finset α :=
+  Subtype.mk (List α) List.Nodup
+    (List.append (Finset.elements s) (Finset.elements t))
+    (List.nodup_append (Finset.elements s) (Finset.elements t)
+      (Subtype.property (List α) List.Nodup s)
+      (Subtype.property (List α) List.Nodup t)
+      h)
 
 theorem Finset.empty_not_mem {α : Type} (a : α) :
     Not (Finset.mem a (Finset.empty α)) :=
@@ -187,6 +199,18 @@ theorem Finset.subset_refl {α : Type} (s : Finset α) :
 theorem Finset.subset_trans {α : Type} (s t u : Finset α)
     (hst : Finset.subset s t) (htu : Finset.subset t u) :
     Finset.subset s u := fun x hx => htu x (hst x hx)
+
+theorem Finset.mem_unionDisjoint_iff {α : Type} (x : α)
+    (s t : Finset α) (h : Finset.disjoint s t) :
+    Iff (Finset.mem x (Finset.unionDisjoint s t h))
+      (Or (Finset.mem x s) (Finset.mem x t)) :=
+  List.mem_append x (Finset.elements s) (Finset.elements t)
+
+theorem Finset.card_unionDisjoint {α : Type} (s t : Finset α)
+    (h : Finset.disjoint s t) :
+    Eq Nat (Finset.card (Finset.unionDisjoint s t h))
+      (Nat.add (Finset.card s) (Finset.card t)) :=
+  List.length_append (Finset.elements s) (Finset.elements t)
 
 theorem Finset.card_insert {α : Type} (a : α) (s : Finset α)
     (notMem : Not (Finset.mem a s)) :
